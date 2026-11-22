@@ -4,6 +4,7 @@ obj/
 
 # IDE / user files
 .vs/
+.vscode/
 *.user
 *.suo
 
