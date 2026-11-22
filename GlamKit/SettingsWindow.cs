@@ -226,6 +226,37 @@ internal sealed class SettingsWindow : Window
         ImGui.Unindent();
 
         ImGui.Spacing();
+        var removal = config.RemovalEnabled;
+        if (ImGui.Checkbox("Removal Marks", ref removal))
+        {
+            config.RemovalEnabled = removal;
+            save();
+        }
+        Describe("Open the item menu on stored gear in the dresser, armoire, Fitting Room or a glamour plate and choose",
+                 "\"Mark for Removal\", or in Gear Selection click a piece's trash button (X on a controller).",
+                 "GlamKit never removes anything; the mark clears once the piece is gone.");
+
+        ImGui.Indent();
+        var removalColor = config.RemovalColor;
+        if (ImGui.ColorEdit4("Mark colour##removal", ref removalColor, ColorFlags))
+        {
+            config.RemovalColor = removalColor;
+            save();
+        }
+        if (config.RemovalColor != Configuration.DefaultRemovalColor)
+        {
+            ImGui.SameLine();
+            if (TablerIcons.Button(TablerIcon.ArrowBackUp, "removal"))
+            {
+                config.RemovalColor = Configuration.DefaultRemovalColor;
+                save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Reset");
+        }
+        ImGui.Unindent();
+
+        ImGui.Spacing();
         var compareAs = config.CompareAsEnabled;
         if (ImGui.Checkbox("Compare as Another Job", ref compareAs))
         {

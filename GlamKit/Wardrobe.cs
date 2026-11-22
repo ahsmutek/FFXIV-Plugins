@@ -18,6 +18,7 @@ internal sealed unsafe class Wardrobe : IDisposable
     public const string Armoire = "Armoire";
 
     private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(2);
+    private static readonly List<KeptItem> NoMarks = [];
 
     public sealed record Upgrade(uint ItemId, int Slot, string[] Places, List<JobLevels.CompareJob> Jobs);
 
@@ -57,9 +58,39 @@ internal sealed unsafe class Wardrobe : IDisposable
 
     public uint CurrentJob => player.IsLoaded ? player.ClassJob.RowId : 0;
 
-    public bool Holds(uint itemId) =>
-        Saved(config.Dressers)?.Any(id => ItemTooltip.SplitItemId(id).Id == itemId) == true ||
-        Saved(config.Armoires)?.Contains(itemId) == true;
+    public bool Holds(uint itemId) => InDresser(itemId) || InArmoire(itemId);
+
+    public List<KeptItem> MarkedForRemoval =>
+        player.IsLoaded && config.RemovalItems.TryGetValue(player.ContentId, out var marked) ? marked : NoMarks;
+
+    public bool IsMarkedForRemoval(uint itemId) => itemId != 0 && MarkedForRemoval.Exists(i => i.ItemId == itemId);
+
+    public void SetMarkedForRemoval(uint itemId, bool marked)
+    {
+        if (!player.IsLoaded)
+            return;
+        if (!config.RemovalItems.TryGetValue(player.ContentId, out var items))
+            config.RemovalItems[player.ContentId] = items = [];
+        items.RemoveAll(i => i.ItemId == itemId);
+        if (marked)
+            items.Add(new KeptItem { ItemId = itemId });
+        save();
+    }
+
+    public string PlaceOf(uint itemId) => (InDresser(itemId), InArmoire(itemId)) switch
+    {
+        (true, true) => $"{Dresser}, {Armoire}",
+        (true, false) => Dresser,
+        (false, true) => Armoire,
+        _ => "Not stored",
+    };
+
+    private bool InDresser(uint itemId) => Saved(config.Dressers) is { } dresser && Listed(dresser, itemId);
+
+    private bool InArmoire(uint itemId) => Saved(config.Armoires) is { } armoire && Listed(armoire, itemId);
+
+    private static bool Listed(List<uint> sortedIds, uint itemId) =>
+        sortedIds.BinarySearch(itemId) >= 0 || sortedIds.BinarySearch(itemId + ItemTooltip.HqModifier) >= 0;
 
     public List<Upgrade> Upgrades()
     {
@@ -136,9 +167,13 @@ internal sealed unsafe class Wardrobe : IDisposable
     private void Remember(Dictionary<ulong, List<uint>> byCharacter, List<uint> ids)
     {
         ids.Sort();
-        if (Saved(byCharacter) is { } saved && saved.SequenceEqual(ids))
+        var previous = Saved(byCharacter);
+        if (previous != null && previous.SequenceEqual(ids))
             return;
         byCharacter[player.ContentId] = ids;
+        // An empty read may be an unfinished load.
+        if (previous != null && ids.Count > 0)
+            MarkedForRemoval.RemoveAll(m => Listed(previous, m.ItemId) && !Holds(m.ItemId));
         save();
         nextRefresh = DateTime.MinValue;
     }

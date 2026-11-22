@@ -85,6 +85,13 @@ internal sealed class KeeperWindow : Window
                             DrawSearch) &&
                     !config.WishlistEnabled)
                     off = "Wishlist is off in settings.";
+                var toRemove = wardrobe.MarkedForRemoval;
+                if (DrawTab("To Remove", toRemove.Count, footer,
+                            () => DrawList(toRemove,
+                                           "Nothing marked. Open the item menu on gear in the glamour dresser, armoire, Fitting Room or a glamour plate and choose Mark for Removal, or in Gear Selection click a piece's trash button (X on a controller).",
+                                           "Unmark for removal", kept => wardrobe.PlaceOf(kept.ItemId))) &&
+                    !config.RemovalEnabled)
+                    off = "Removal marks are off in settings.";
                 var all = wardrobe.Upgrades();
                 var upgrades = Shown(all);
                 if (DrawTab("Upgrades", upgrades.Count, footer, () => DrawUpgrades(upgrades, all.Count),

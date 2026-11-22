@@ -22,6 +22,7 @@ internal sealed unsafe class ItemTooltip : IDisposable
     private const string Line = "Kept for glam: move it to the glamour dresser";
     private const string LaterLine = "Kept for later: worth keeping for its stats";
     private const string WishLine = "On your wishlist";
+    private const string RemovalLine = "Marked for removal";
     private const int Description = 13;
     private const int ClassJobCategory = 22;
     private const int Level = 23;
@@ -32,12 +33,13 @@ internal sealed unsafe class ItemTooltip : IDisposable
 
     // Collectables add 500,000 to the item ID and HQ 1,000,000.
     private const uint ItemIdModifier = 500_000;
-    private const uint HqModifier = 1_000_000;
+    internal const uint HqModifier = 1_000_000;
 
     // The UIColor row nearest this, as the game colours text by row.
     private const uint Purple = 0xC78CFF;
     private const uint Teal = 0x59D9BF;
     internal const uint Pink = 0xFF8CB3;
+    internal const uint Orange = 0xFF9E33;
     private const uint White = 0xFFFFFF;
 
     private delegate void GenerateDelegate(AddonItemDetail* addon, NumberArrayData* numbers, StringArrayData* strings);
@@ -48,15 +50,17 @@ internal sealed unsafe class ItemTooltip : IDisposable
     private readonly IPluginLog log;
     private readonly Configuration config;
     private readonly JobLevels jobLevels;
+    private readonly Wardrobe wardrobe;
     private readonly Hook<GenerateDelegate>? hook;
     private readonly ushort purple;
     private readonly ushort teal;
     private readonly ushort pink;
+    private readonly ushort orange;
     private readonly ushort white;
     private byte[] lastJobLine = [];
 
     public ItemTooltip(IGameInteropProvider interop, IAddonLifecycle lifecycle, IDataManager data, IGameGui gameGui,
-                       IPluginLog log, Configuration config, JobLevels jobLevels)
+                       IPluginLog log, Configuration config, JobLevels jobLevels, Wardrobe wardrobe)
     {
         this.lifecycle = lifecycle;
         this.data = data;
@@ -64,9 +68,11 @@ internal sealed unsafe class ItemTooltip : IDisposable
         this.log = log;
         this.config = config;
         this.jobLevels = jobLevels;
+        this.wardrobe = wardrobe;
         purple = Nearest(data, Purple);
         teal = Nearest(data, Teal);
         pink = Nearest(data, Pink);
+        orange = Nearest(data, Orange);
         white = Nearest(data, White);
         try
         {
@@ -179,7 +185,8 @@ internal sealed unsafe class ItemTooltip : IDisposable
         var glam = config.GlamKeeperEnabled && config.IsKept(itemId);
         var later = config.KeepForLaterEnabled && config.IsKeptForLater(itemId);
         var wished = config.WishlistEnabled && config.IsWished(itemId);
-        if (!glam && !later && !wished)
+        var removal = config.RemovalEnabled && wardrobe.IsMarkedForRemoval(itemId);
+        if (!glam && !later && !wished && !removal)
             return;
 
         // Items without a description of their own have it hidden, so it's shown, as Allagan Tools does.
@@ -189,14 +196,17 @@ internal sealed unsafe class ItemTooltip : IDisposable
         var current = strings->StringArray[Description].Value;
         var description = current == null ? new SeString() : SeString.Parse(current);
         if (description.TextValue.Contains(Line) || description.TextValue.Contains(LaterLine) ||
-            description.TextValue.Contains(WishLine))
+            description.TextValue.Contains(WishLine) || description.TextValue.Contains(RemovalLine))
             return;
 
         var builder = new SeStringBuilder().Append(description);
         if (description.Payloads.Count > 0)
             builder.Add(NewLinePayload.Payload).Add(NewLinePayload.Payload);
         var first = true;
-        foreach (var (line, colour, shown) in new[] { (Line, purple, glam), (LaterLine, teal, later), (WishLine, pink, wished) })
+        foreach (var (line, colour, shown) in new[]
+                 {
+                     (Line, purple, glam), (LaterLine, teal, later), (WishLine, pink, wished), (RemovalLine, orange, removal),
+                 })
         {
             if (!shown)
                 continue;

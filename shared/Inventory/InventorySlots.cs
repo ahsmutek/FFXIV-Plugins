@@ -85,9 +85,11 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
     }
 
     // Where a slot is on screen, or null while it's hidden or covered.
-    public static Slot? Bounds(AtkUnitBase* addon, AtkComponentDragDrop* slot, uint itemId)
+    public static Slot? Bounds(AtkUnitBase* addon, AtkComponentDragDrop* slot, uint itemId) =>
+        Bounds(addon, &slot->OwnerNode->AtkResNode, itemId);
+
+    public static Slot? Bounds(AtkUnitBase* addon, AtkResNode* node, uint itemId)
     {
-        var node = &slot->OwnerNode->AtkResNode;
         if (!Shown(node))
             return null;
         var scale = addon->Scale * node->ScaleX;

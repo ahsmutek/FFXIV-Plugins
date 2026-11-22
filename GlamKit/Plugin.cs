@@ -68,6 +68,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Locations locations;
     private readonly Wardrobe wardrobe;
     private readonly ItemMenu itemMenu;
+    private readonly GearSelectionToggle gearSelectionToggle;
     private readonly PadNav padNav;
 
     public Plugin()
@@ -78,16 +79,17 @@ public sealed class Plugin : IDalamudPlugin
         glamOff = new GlamOff(ContextMenu, GameGui, config);
         tooltip = new NativeTooltip(AddonLifecycle);
         var jobLevels = new JobLevels(DataManager, config);
-        highlight = new SlotHighlight(GameGui, DataManager, config, jobLevels);
-        itemTooltip = new ItemTooltip(GameInterop, AddonLifecycle, DataManager, GameGui, Log, config, jobLevels);
+        wardrobe = new Wardrobe(Framework, PlayerState, DataManager, config, Save, jobLevels);
+        highlight = new SlotHighlight(GameGui, DataManager, config, jobLevels, wardrobe);
+        itemTooltip = new ItemTooltip(GameInterop, AddonLifecycle, DataManager, GameGui, Log, config, jobLevels, wardrobe);
         compareAs = new CompareAs(GameInterop, GameGui, AddonLifecycle, Framework, Gamepad, Log, config, Save, jobLevels);
         stored = new Stored(Framework, ClientState, ChatGui, DataManager, config, Save);
         locations = new Locations(Framework, ClientState, PluginInterface, Log, config);
-        wardrobe = new Wardrobe(Framework, PlayerState, DataManager, config, Save, jobLevels);
         itemMenu = new ItemMenu(ContextMenu, GameGui, PluginInterface, DataManager, ChatGui, Log, config,
                                 id => stored.Has(id) || wardrobe.Holds(id), SetKept, SetLater, SetWished);
         menu = new KeeperMenu(ContextMenu, GameGui, DataManager, config, SetKept, SetLater, SetWished,
-                              () => itemMenu.Opening);
+                              () => itemMenu.Opening, wardrobe);
+        gearSelectionToggle = new GearSelectionToggle(GameGui, Gamepad, DataManager, config, wardrobe, highlight);
 
         settings = new SettingsWindow(config, Save);
         window = new KeeperWindow(config, Save, locations, wardrobe, itemMenu, DataManager, TextureProvider, tooltip,
@@ -143,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         padNav.Update();
         windows.Draw();
         highlight.Draw();
+        gearSelectionToggle.Draw();
         compareAs.Draw();
         tooltip.EndFrame();
     }

@@ -15,6 +15,8 @@ public sealed class Configuration : IPluginConfiguration
 
     public static readonly Vector4 DefaultOutgrownColor = new(1f, 0.3f, 0.3f, 1f);
 
+    public static readonly Vector4 DefaultRemovalColor = new(1f, 0.62f, 0.2f, 1f);
+
     public int Version { get; set; } = 1;
 
     public bool GlamOffEnabled { get; set; } = true;
@@ -45,6 +47,10 @@ public sealed class Configuration : IPluginConfiguration
 
     public Vector4 OutgrownColor { get; set; } = DefaultOutgrownColor;
 
+    public bool RemovalEnabled { get; set; } = true;
+
+    public Vector4 RemovalColor { get; set; } = DefaultRemovalColor;
+
     public bool CompareAsEnabled { get; set; } = true;
 
     // How Item Comparison shows each equip state, as seen in the game's own comparisons.
@@ -64,6 +70,8 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<ulong, List<uint>> Dressers { get; set; } = [];
 
     public Dictionary<ulong, List<uint>> Armoires { get; set; } = [];
+
+    public Dictionary<ulong, List<KeptItem>> RemovalItems { get; set; } = [];
 
     public UpgradeGrouping UpgradeGrouping { get; set; } = UpgradeGrouping.Job;
 

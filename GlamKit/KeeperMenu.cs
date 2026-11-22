@@ -21,11 +21,13 @@ internal sealed class KeeperMenu : IDisposable
     private readonly Action<uint, bool> setLater;
     private readonly Action<uint, bool> setWished;
     private readonly Func<bool> ownMenuOpening;
+    private readonly Wardrobe wardrobe;
     private readonly ushort pink;
+    private readonly ushort orange;
 
     public KeeperMenu(IContextMenu contextMenu, IGameGui gameGui, IDataManager data, Configuration config,
                       Action<uint, bool> setKept, Action<uint, bool> setLater, Action<uint, bool> setWished,
-                      Func<bool> ownMenuOpening)
+                      Func<bool> ownMenuOpening, Wardrobe wardrobe)
     {
         this.contextMenu = contextMenu;
         this.gameGui = gameGui;
@@ -35,7 +37,9 @@ internal sealed class KeeperMenu : IDisposable
         this.setLater = setLater;
         this.setWished = setWished;
         this.ownMenuOpening = ownMenuOpening;
+        this.wardrobe = wardrobe;
         pink = ItemTooltip.Nearest(data, ItemTooltip.Pink);
+        orange = ItemTooltip.Nearest(data, ItemTooltip.Orange);
         contextMenu.OnMenuOpened += OnMenuOpened;
     }
 
@@ -52,6 +56,26 @@ internal sealed class KeeperMenu : IDisposable
             AddWish(args, linked, true);
         else
             AddKeep(args);
+        AddRemoval(args);
+    }
+
+    private void AddRemoval(IMenuOpenedArgs args)
+    {
+        if (!config.RemovalEnabled)
+            return;
+        var itemId = ItemLists.RemovalMenuItemId(args, gameGui);
+        if (itemId == 0 || !IsGear(data, itemId))
+            return;
+        var marked = wardrobe.IsMarkedForRemoval(itemId);
+        if (!marked && !wardrobe.Holds(itemId))
+            return;
+        args.AddMenuItem(new MenuItem
+        {
+            Name = marked ? "Unmark for Removal" : "Mark for Removal",
+            Prefix = SeIconChar.BoxedLetterR,
+            PrefixColor = orange,
+            OnClicked = _ => wardrobe.SetMarkedForRemoval(itemId, !marked),
+        });
     }
 
     private void AddKeep(IMenuOpenedArgs args)

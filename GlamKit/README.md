@@ -91,6 +91,22 @@ set of each job you've started that can wear it, by Job Levels' rule, even if th
 yet. A started job without a gear set still counts as using it until it's past the item's green levels, and jobs
 you've marked it Not an Upgrade for don't count. Every piece is judged as if HQ, and level 1 gear is left alone.
 
+## Removal Marks
+
+For deciding what to clear out of your glamour dresser and armoire.
+
+Open the item menu on stored gear in the dresser, armoire, Fitting Room or a glamour plate and choose **Mark for Removal**
+(or **Unmark for Removal**). The plate editor's Gear Selection has no item menu, so in its dresser view hover a piece and
+click the trash button in its corner, or on a controller move to the piece and press **X**. Marked gear:
+
+- has a border on its dresser and glamour plate slots, and a trash icon after its name in the armoire and Fitting Room
+  (colour in settings);
+- says "Marked for removal" in its tooltip;
+- is listed in `/glamkit`'s To Remove tab with where it's stored;
+- stops being marked once it's left the dresser and armoire.
+
+Marks are kept for each character and by item, so NQ and HQ copies are marked together. GlamKit never removes anything.
+
 ## Compare as Another Job
 
 The game's **Item Comparison** compares an item with what your current job is wearing, even when that job can't wear
@@ -134,7 +150,7 @@ colours equip levels for your current job, so they're recoloured for the job sho
 the game use: after your first comparison of gear your current job can wear, they're right from then on.
 
 Upgrades reads the dresser's and armoire's contents from the client once you've opened them and saves the item lists
-in GlamKit's settings file on your PC.
+in GlamKit's settings file on your PC. Removal Marks are saved there too, and only change your own UI.
 
 `/glamkit`'s item menu is the game's context menu, opened empty and filled through Dalamud the way plugins add to the
 game's menus. If it doesn't open, an ImGui menu with the same entries shows instead.
