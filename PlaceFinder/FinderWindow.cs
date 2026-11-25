@@ -6,6 +6,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.GamePad;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
+using Maps;
 
 namespace PlaceFinder;
 
@@ -29,7 +30,7 @@ internal sealed class FinderWindow : Window
     private readonly IClientState client;
     private readonly IGameGui gameGui;
     private readonly IGamepadState gamepad;
-    private readonly ITextureProvider textures;
+    private readonly MapView mapView;
 
     private Tab tab = Tab.Here;
     private bool selectTab = true;
@@ -71,7 +72,7 @@ internal sealed class FinderWindow : Window
         this.client = client;
         this.gameGui = gameGui;
         this.gamepad = gamepad;
-        this.textures = textures;
+        mapView = new MapView(textures);
         Size = new Vector2(760, 480);
         SizeCondition = ImGuiCond.FirstUseEver;
         RefreshZones();
@@ -235,7 +236,7 @@ internal sealed class FinderWindow : Window
         {
             var zones = BrowseZones();
             DrawList(zones.Count, ref browseIndex[browseDepth], i => (zones[i].Name, null, "›"), _ => Drill(),
-                     i => (zones[i].Places[0].MapTexture, null));
+                     i => (zones[i].Places[0].Map, null));
         }
         else
         {
@@ -266,7 +267,7 @@ internal sealed class FinderWindow : Window
     }
 
     private void DrawList(int count, ref int selected, Func<int, (string Name, string? Detail, string Right)> row,
-                          Action<int> activate, Func<int, (string Texture, Vector2? Pixel)?> preview)
+                          Action<int> activate, Func<int, (MapInfo Map, Vector2? Pixel)?> preview)
     {
         // Leaves room for the footer.
         var footer = ImGui.GetTextLineHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y * 2;
@@ -335,27 +336,25 @@ internal sealed class FinderWindow : Window
         if (previewSize > 0 && count > 0 && preview(shown) is { } map)
         {
             ImGui.SameLine();
-            DrawMap(map.Texture, map.Pixel, previewSize);
+            DrawMap(map.Map, map.Pixel, previewSize);
         }
         if (clicked >= 0)
             activate(clicked);
     }
 
-    private void DrawMap(string texture, Vector2? pixel, float size)
+    private void DrawMap(MapInfo map, Vector2? pixel, float size)
     {
-        var min = ImGui.GetCursorScreenPos();
-        var max = min + new Vector2(size);
-        ImGui.Dummy(new Vector2(size));
-        var drawList = ImGui.GetWindowDrawList();
-        drawList.AddImage(textures.GetFromGame(texture).GetWrapOrEmpty().Handle, min, max);
-        if (pixel is not { } at)
-            return;
-
-        var center = min + at / 2048f * size;
-        var radius = MathF.Max(4f, size / 60f);
-        drawList.AddCircleFilled(center, radius, ImGui.GetColorU32(new Vector4(0.9f, 0.15f, 0.1f, 1f)));
-        drawList.AddCircle(center, radius, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), 0, 2f);
-        drawList.AddCircle(center, radius * 2.5f, ImGui.GetColorU32(new Vector4(0.9f, 0.15f, 0.1f, 0.8f)), 0, 2f);
+        mapView.Begin(map, size);
+        if (pixel is { } at)
+        {
+            var drawList = ImGui.GetWindowDrawList();
+            var center = mapView.ScreenOf(at);
+            var radius = MathF.Max(4f, size / 60f);
+            drawList.AddCircleFilled(center, radius, ImGui.GetColorU32(new Vector4(0.9f, 0.15f, 0.1f, 1f)));
+            drawList.AddCircle(center, radius, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f)), 0, 2f);
+            drawList.AddCircle(center, radius * 2.5f, ImGui.GetColorU32(new Vector4(0.9f, 0.15f, 0.1f, 0.8f)), 0, 2f);
+        }
+        mapView.End();
     }
 
     private static string Fit(string text, float width)
@@ -371,7 +370,7 @@ internal sealed class FinderWindow : Window
         return "…";
     }
 
-    private static (string, Vector2?)? MarkerOn(Place place) => (place.MapTexture, place.Pixel);
+    private static (MapInfo, Vector2?)? MarkerOn(Place place) => (place.Map, place.Pixel);
 
     private void HandlePad()
     {
@@ -585,7 +584,7 @@ internal sealed class FinderWindow : Window
 
     private void Flag(Place place)
     {
-        gameGui.OpenMapWithMapLink(place.TerritoryId, place.MapId, new Vector3(place.World.X, 0, place.World.Y));
+        gameGui.OpenMapWithMapLink(place.Map.TerritoryId, place.Map.MapId, new Vector3(place.World.X, 0, place.World.Y));
         if (config.CloseAfterFlag)
             IsOpen = false;
     }

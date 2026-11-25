@@ -4,11 +4,10 @@ using System.Numerics;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Maps;
 
 namespace HuntMap;
 
-// Spawn points are appended after the game's markers so aetherytes and the rest stay; the game rebuilds the lists
-// when the map opens or changes, so they're put back whenever they're gone.
 internal sealed unsafe class MapMarkers : IDisposable
 {
     public const uint DefaultUncheckedIcon = 60442;
@@ -23,8 +22,8 @@ internal sealed unsafe class MapMarkers : IDisposable
     private readonly Bills bills;
     private readonly Checks checks;
 
-    private readonly Drawn map = new();
-    private readonly Drawn minimap = new();
+    private readonly Drawn map = new(false);
+    private readonly Drawn minimap = new(true);
 
     public MapMarkers(IFramework framework, IGameGui gameGui, IClientState client, Configuration config, Action save,
                       Marks marks, Bills bills, Checks checks)
@@ -48,8 +47,8 @@ internal sealed unsafe class MapMarkers : IDisposable
         framework.Update -= OnUpdate;
         if (AgentMap.Instance() is var agent && agent != null)
         {
-            Remove(agent, map, false);
-            Remove(agent, minimap, true);
+            map.List.Clear(agent);
+            minimap.List.Clear(agent);
         }
     }
 
@@ -84,9 +83,9 @@ internal sealed unsafe class MapMarkers : IDisposable
         // Adding markers refreshes the map, so redrawing on each refresh kept it refreshing and taking focus.
         var addon = (AtkUnitBase*)gameGui.GetAddonByName(AreaMap).Address;
         if (addon != null && addon->IsVisible)
-            Update(agent, map, MarkOn(m => m.Map.MapId == agent->SelectedMapId), false);
+            Update(agent, map, MarkOn(m => m.Map.MapId == agent->SelectedMapId));
 
-        Update(agent, minimap, MarkOn(m => m.Map.TerritoryId == client.TerritoryType), true);
+        Update(agent, minimap, MarkOn(m => m.Map.TerritoryId == client.TerritoryType));
     }
 
     private Mark? MarkOn(Func<Mark, bool> here) =>
@@ -94,90 +93,31 @@ internal sealed unsafe class MapMarkers : IDisposable
             ? Target
             : bills.Held().FirstOrDefault(t => here(t.Mark) && !Bills.Done(t) && !config.StoppedMarks.Contains(t.Mark.Key))?.Mark;
 
-    private void Update(AgentMap* agent, Drawn drawn, Mark? mark, bool mini)
+    private void Update(AgentMap* agent, Drawn drawn, Mark? mark)
     {
         if (mark == null)
         {
-            Remove(agent, drawn, mini);
+            drawn.List.Clear(agent);
+            drawn.Mark = null;
             return;
         }
-        if (!drawn.Redraw && mark == drawn.Mark && Ours(agent, drawn, mini))
+        if (!drawn.Redraw && mark == drawn.Mark && drawn.List.Intact(agent))
             return;
 
         drawn.Redraw = false;
-        Remove(agent, drawn, mini);
         drawn.Mark = mark;
-        drawn.Unchecked = config.UncheckedIcon;
-        drawn.Checked = config.CheckedIcon;
-        drawn.Start = mini ? agent->MiniMapMarkerCount : agent->MapMarkerCount;
         var checkedSpots = checks.Of(mark);
-        foreach (var spot in mark.Spots)
-        {
-            var done = checkedSpots?.Contains(spot.Index) == true;
-            if (done && config.HideCheckedOnMap)
-                continue;
-            var icon = done ? drawn.Checked : drawn.Unchecked;
-            var at = new Vector3(spot.World.X, 0, spot.World.Y);
-            // The lists are shared with the game's markers and are fixed-size, so a long list can be cut short.
-            if (!(mini ? agent->AddMiniMapMarker(at, icon) : agent->AddMapMarker(at, icon)))
-                break;
-            drawn.Count++;
-        }
+        drawn.List.Set(agent, mark.Spots
+                                  .Select(s => (Spot: s, Done: checkedSpots?.Contains(s.Index) == true))
+                                  .Where(s => !s.Done || !config.HideCheckedOnMap)
+                                  .Select(s => (new Vector3(s.Spot.World.X, 0, s.Spot.World.Y),
+                                                s.Done ? config.CheckedIcon : config.UncheckedIcon)));
     }
 
-    // Whether the markers we added are still there, as we left them at the end of the list.
-    private static bool Ours(AgentMap* agent, Drawn drawn, bool mini)
+    private sealed class Drawn(bool mini)
     {
-        var total = mini ? agent->MiniMapMarkerCount : agent->MapMarkerCount;
-        if (drawn.Start < 0 || (drawn.Count > 0 && total != drawn.Start + drawn.Count))
-            return false;
-        for (var i = drawn.Start; i < drawn.Start + drawn.Count; i++)
-        {
-            var icon = mini ? agent->MiniMapMarkers[i].MapMarker.IconId : agent->MapMarkers[i].MapMarker.IconId;
-            if (icon != drawn.Unchecked && icon != drawn.Checked)
-                return false;
-        }
-        return true;
-    }
-
-    // The game can add its own markers after ours, so ours are taken out wherever they are, not just from the end.
-    private static void Remove(AgentMap* agent, Drawn drawn, bool mini)
-    {
-        if (drawn.Start >= 0)
-        {
-            var total = mini ? agent->MiniMapMarkerCount : agent->MapMarkerCount;
-            var kept = 0;
-            for (var i = 0; i < total; i++)
-            {
-                var icon = mini ? agent->MiniMapMarkers[i].MapMarker.IconId : agent->MapMarkers[i].MapMarker.IconId;
-                if (i >= drawn.Start && (icon == drawn.Unchecked || icon == drawn.Checked))
-                    continue;
-                if (kept != i)
-                {
-                    if (mini)
-                        agent->MiniMapMarkers[kept] = agent->MiniMapMarkers[i];
-                    else
-                        agent->MapMarkers[kept] = agent->MapMarkers[i];
-                }
-                kept++;
-            }
-            if (mini)
-                agent->MiniMapMarkerCount = (byte)kept;
-            else
-                agent->MapMarkerCount = (byte)kept;
-        }
-        drawn.Mark = null;
-        drawn.Start = -1;
-        drawn.Count = 0;
-    }
-
-    private sealed class Drawn
-    {
+        public readonly MapMarkerList List = new(mini);
         public Mark? Mark;
-        public int Start = -1;
-        public int Count;
-        public uint Unchecked;
-        public uint Checked;
         public bool Redraw = true;
     }
 }

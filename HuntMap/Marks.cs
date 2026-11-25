@@ -7,18 +7,9 @@ using System.Text.Json;
 using Dalamud.Game;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
+using Maps;
 
 namespace HuntMap;
-
-internal sealed record MapInfo(uint TerritoryId, uint MapId, string Texture, float Scale, Vector2 Offset)
-{
-    public Vector2 CoordOf(Vector2 world) => 41f / Scale * (((world + Offset) * Scale + new Vector2(1024)) / 2048f) + Vector2.One;
-
-    // On the 2048px map texture.
-    public Vector2 PixelOf(Vector2 coord) => (coord - Vector2.One) * Scale / 41f * 2048f;
-
-    public Vector2 WorldOf(Vector2 pixel) => (pixel - new Vector2(1024)) / Scale - Offset;
-}
 
 internal sealed record Spot(int Index, Vector2 Coord, Vector2 Pixel, Vector2 World);
 
@@ -81,9 +72,7 @@ internal sealed class Marks
             if (!Ranks.Contains(entry.Rank) || !maps.TryGetValue(Plain(entry.Zone), out var map) || byKey.ContainsKey(Key(entry.Name, entry.Zone)))
                 continue;
 
-            var id = map.Id.ExtractText();
-            var info = new MapInfo(map.TerritoryType.RowId, map.RowId, $"ui/map/{id}/{id.Replace("/", "")}_m.tex", map.SizeFactor / 100f,
-                                   new Vector2(map.OffsetX, map.OffsetY));
+            var info = MapInfo.Of(map);
             // Some lists repeat a point.
             var spots = entry.Spawns.Where(s => s.Length >= 2)
                              .Select(s => new Vector2(s[0], s[1]))

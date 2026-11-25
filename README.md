@@ -2,7 +2,8 @@
 
 My [Dalamud](https://github.com/goatcorp/Dalamud) plugins for Final Fantasy XIV. Each plugin
 has its own folder; `shared/` holds code compiled into more than one (the shortcut picker
-used by Flick Wheel and Job Profiles, the Icon Atlas link used by Flick Wheel and Retainer Cooldown, and the controller navigation most windows use).
+used by Flick Wheel and Job Profiles, the Icon Atlas link used by Flick Wheel and Retainer Cooldown, the map previews and game-map markers of Hunt Map,
+PlaceFinder and ClueMage, and the controller navigation most windows use).
 
 Made for my own use and shared as-is, without support or guarantees.
 

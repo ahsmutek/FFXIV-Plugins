@@ -4,12 +4,11 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
+using Maps;
 
 namespace PlaceFinder;
 
-// Pixel is on the 2048px map texture at MapTexture.
-internal sealed record Place(string Name, uint TerritoryId, uint MapId, string MapTexture, string Zone, Vector2 Pixel,
-                             Vector2 MapCoord, Vector2 World);
+internal sealed record Place(string Name, MapInfo Map, string Zone, Vector2 Pixel, Vector2 MapCoord, Vector2 World);
 
 internal sealed record Zone(string Name, uint Expansion, List<Place> Places);
 
@@ -44,9 +43,7 @@ internal sealed class Places
             if (OneLine(map.PlaceNameSub.ValueNullable?.Name.ExtractText()) is { Length: > 0 } sub)
                 zoneName = $"{zoneName} – {sub}";
 
-            var id = map.Id.ExtractText();
-            var texture = $"ui/map/{id}/{id.Replace("/", "")}_m.tex";
-            var scale = map.SizeFactor / 100f;
+            var info = MapInfo.Of(map);
             var seen = new HashSet<uint>();
             var places = new List<Place>();
             foreach (var marker in subrows)
@@ -58,9 +55,7 @@ internal sealed class Places
                     continue;
 
                 var pixel = new Vector2(marker.X, marker.Y);
-                var world = (pixel - new Vector2(1024)) / scale - new Vector2(map.OffsetX, map.OffsetY);
-                var coord = 41f / scale * (pixel / 2048f) + Vector2.One;
-                places.Add(new Place(name, map.TerritoryType.RowId, map.RowId, texture, zoneName, pixel, coord, world));
+                places.Add(new Place(name, info, zoneName, pixel, info.CoordOfPixel(pixel), info.WorldOf(pixel)));
             }
             if (places.Count == 0)
                 continue;

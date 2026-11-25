@@ -10,6 +10,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using IconAtlasClient;
+using Maps;
 
 namespace HuntMap;
 
@@ -41,6 +42,7 @@ internal sealed class HuntWindow : Window
     private readonly IGamepadState gamepad;
     private readonly ITextureProvider textures;
     private readonly IconPicker iconPicker;
+    private readonly MapView mapView;
 
     private Tab tab = Tab.Bills;
     private bool selectTab = true;
@@ -105,6 +107,7 @@ internal sealed class HuntWindow : Window
         this.gamepad = gamepad;
         this.textures = textures;
         this.iconPicker = iconPicker;
+        mapView = new MapView(textures);
         Size = new Vector2(760, 480);
         SizeCondition = ImGuiCond.FirstUseEver;
         RefreshZones();
@@ -552,11 +555,8 @@ internal sealed class HuntWindow : Window
 
     private void DrawMap(MapInfo map, Mark? mark, int highlighted, float size)
     {
-        var min = ImGui.GetCursorScreenPos();
-        ImGui.Dummy(new Vector2(size));
+        mapView.Begin(map, size);
         var drawList = ImGui.GetWindowDrawList();
-        drawList.AddImage(textures.GetFromGame(map.Texture).GetWrapOrEmpty().Handle, min, min + new Vector2(size));
-
         var radius = MathF.Max(3f, size / 90f);
         var white = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f));
         if (mark != null)
@@ -564,7 +564,7 @@ internal sealed class HuntWindow : Window
             var spotChecks = checks.Of(mark);
             foreach (var spot in mark.Spots)
             {
-                var center = min + spot.Pixel / 2048f * size;
+                var center = mapView.ScreenOf(spot.Pixel);
                 drawList.AddCircleFilled(center, radius, ImGui.GetColorU32(spotChecks?.Contains(spot.Index) == true ? Grey : Red));
                 if (spot.Index == highlighted)
                 {
@@ -575,11 +575,8 @@ internal sealed class HuntWindow : Window
         }
 
         if (PlayerCoord(map) is { } at)
-        {
-            var center = min + map.PixelOf(at) / 2048f * size;
-            drawList.AddCircleFilled(center, radius, ImGui.GetColorU32(new Vector4(0.3f, 0.7f, 1f, 1f)));
-            drawList.AddCircle(center, radius, white, 0, 1.5f);
-        }
+            mapView.DrawPlayer(map.PixelOf(at), radius);
+        mapView.End();
     }
 
     private static string Fit(string text, float width)

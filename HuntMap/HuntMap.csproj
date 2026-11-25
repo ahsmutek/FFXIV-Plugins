@@ -15,4 +15,8 @@
   <ItemGroup>
     <Compile Include="../shared/IconAtlas/*.cs" LinkBase="shared/IconAtlas" />
   </ItemGroup>
+  <!-- Map previews and markers on the game's maps, shared with PlaceFinder and ClueMage. -->
+  <ItemGroup>
+    <Compile Include="../shared/Maps/*.cs" LinkBase="shared/Maps" />
+  </ItemGroup>
 </Project>
