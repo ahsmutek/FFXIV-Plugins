@@ -1,0 +1,14 @@
+{
+  "Author": "Kotanna",
+  "Name": "ClueMage",
+  "Punchline": "Finds where to learn the Blue Magic you're missing.",
+  "Description": "Lists every Blue Magic spell with where it's learned: open-world enemies on a map, dungeons, trials and raids with a Duty Finder shortcut, hunts, the Masked Carnivale and the Whalaqee Totem. Marks nearby enemies that teach a spell you haven't learned, on any job, and puts the spots of spells you track on the game's map. Look up an unlearned spell straight from the Blue Magic Spellbook. /cluemage",
+  "ApplicableVersion": "any",
+  "IconUrl": "https://raw.githubusercontent.com/ahsmutek/FFXIV-Plugins/main/ClueMage/images/icon.png",
+  "Tags": [
+    "blue mage",
+    "spells",
+    "map",
+    "ui"
+  ]
+}

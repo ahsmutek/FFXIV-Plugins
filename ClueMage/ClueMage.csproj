@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <PackageProjectUrl>https://github.com/ahsmutek/FFXIV-Plugins</PackageProjectUrl>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Spell sources from https://github.com/mattantonelli/ffxiv-collect (MIT), rebuilt by data/update-spells.ps1. -->
+  <ItemGroup>
+    <EmbeddedResource Include="data/spells.json" LogicalName="spells.json" />
+    <None Include="data/LICENSE-ffxiv-collect.txt" Link="LICENSE-ffxiv-collect.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Choosing icons in the Icon Atlas plugin. -->
+  <ItemGroup>
+    <Compile Include="../shared/IconAtlas/*.cs" LinkBase="shared/IconAtlas" />
+  </ItemGroup>
+  <!-- Map previews and markers on the game's maps, shared with Hunt Map and PlaceFinder. -->
+  <ItemGroup>
+    <Compile Include="../shared/Maps/*.cs" LinkBase="shared/Maps" />
+  </ItemGroup>
+  <!-- Tabler Icons and their MIT notice, shared with GlamKit, Keep in Mind and Job Profiles. -->
+  <ItemGroup>
+    <Compile Include="../shared/Icons/*.cs" LinkBase="shared/Icons" />
+    <EmbeddedResource Include="../shared/Icons/*.png" LogicalName="Icons.%(Filename)%(Extension)" />
+    <None Include="../shared/Icons/LICENSE-tabler-icons.txt" Link="LICENSE-tabler-icons.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Where slots are on game windows, shared with GlamKit, Keep in Mind and Sundries. -->
+  <ItemGroup>
+    <Compile Include="../shared/Inventory/*.cs" LinkBase="shared/Inventory" />
+  </ItemGroup>
+  <!-- Controller navigation in the windows, shared by most plugins. -->
+  <ItemGroup>
+    <Compile Include="../shared/Controller/*.cs" LinkBase="shared/Controller" />
+  </ItemGroup>
+</Project>

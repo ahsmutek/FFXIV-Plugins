@@ -16,7 +16,9 @@ internal enum TablerIcon
     Heart,
     MoneybagMinus,
     MoneybagPlus,
+    Search,
     Settings,
+    Star,
     Trash,
     X,
 }

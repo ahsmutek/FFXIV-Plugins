@@ -67,6 +67,11 @@ open the map with the place flagged. `/place`
 Finds where any hunt mark can spawn, B to SS rank, starting with the targets of your Elite Mark
 Bills. Shows the spots on the game's own map and lets you tick them off with the D-pad. `/huntmap`
 
+### [ClueMage](ClueMage/)
+Where to learn every Blue Magic spell: open-world enemies on a map, duties with a Duty Finder shortcut, hunts and the
+Masked Carnivale. Marks nearby enemies that teach a spell you haven't learned, on any job, and puts tracked spells' spots
+on the game's map. Look up an unlearned spell straight from the Blue Magic Spellbook. `/cluemage`
+
 ### [Sundries](Sundries/)
 Small quality-of-life helpers, each turned on and set up in one settings window. **Guide Highlight**
 borders the mount you're riding in the Mount Guide and the minion you have out in the Minion Guide.
