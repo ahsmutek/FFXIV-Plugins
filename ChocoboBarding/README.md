@@ -40,7 +40,7 @@ Summon your chocobo dressed for your job:
 - **Barding** tab: build a mix-and-match line slot by slot, or browse your full sets, each
   with a Copy button for the macro line.
 - **Jobs** tab: pick barding per job for `/cbarding job` (base classes use their job's).
-  **Match my job automatically** applies it when you summon your chocobo or change job
+  **Use worn** sets a job to what your summoned chocobo is wearing now. **Match my job automatically** applies it when you summon your chocobo or change job
   while it's out, after combat ends.
 - **Pets** tab (Arcanist, Summoner or Scholar): `/petglamour` lines for every Carbuncle and
   Eos look, and `/petsize` lines for Summoner's big summons.

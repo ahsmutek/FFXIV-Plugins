@@ -10,6 +10,17 @@ internal sealed partial class BardingWindow
 
     private readonly SlotChoice[] jobEdit = new SlotChoice[Barding.SlotCount];
 
+    private static SlotChoice[]? WornChoices()
+    {
+        if (!Barding.IsChocoboOut())
+            return null;
+
+        var choices = new SlotChoice[Barding.SlotCount];
+        for (var slot = 0; slot < Barding.SlotCount; slot++)
+            choices[slot] = Barding.WornRowId(slot) is var rowId and not 0 ? SlotChoice.Set(rowId) : SlotChoice.Remove;
+        return choices;
+    }
+
     private SlotChoice[] JobChoices(uint jobId) =>
         config.JobBarding.TryGetValue(jobId, out var saved) && saved.Length == Barding.SlotCount
             ? saved
@@ -94,6 +105,7 @@ internal sealed partial class BardingWindow
         ImGui.TableHeadersRow();
 
         var current = player.IsLoaded ? player.ClassJob.RowId : 0;
+        var worn = WornChoices();
         foreach (var job in jobs)
         {
             ImGui.PushID((int)job.RowId);
@@ -123,6 +135,16 @@ internal sealed partial class BardingWindow
             }
 
             ImGui.TableNextColumn();
+            ImGui.BeginDisabled(worn == null || worn.SequenceEqual(choices));
+            if (ImGui.Button("Use worn") && worn != null)
+            {
+                worn.CopyTo(choices, 0);
+                changed = true;
+            }
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip(worn == null ? "Summon your chocobo to use what it's wearing." : "Set this job to what your chocobo is wearing now.");
+            ImGui.SameLine();
             ImGui.BeginDisabled(!config.JobBarding.ContainsKey(job.RowId));
             if (ImGui.Button("Clear"))
             {
