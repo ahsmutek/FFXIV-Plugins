@@ -88,9 +88,10 @@ internal sealed partial class BardingWindow
         ImGui.SameLine();
         ImGui.TextDisabled("(?)");
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Puts on your job's barding when you summon your chocobo, and when you change job while it's out.\n" +
+            ImGui.SetTooltip("Puts on your job's barding when you change job and when you summon your chocobo,\n" +
+                             "so your Company Chocobo mount matches too.\n" +
                              "Only pieces that differ are changed, so nothing is sent when it already matches.\n" +
-                             "Nothing happens while your chocobo isn't summoned, and it waits until you're out of combat.");
+                             "It waits until you're out of combat.");
         ImGui.Spacing();
 
         if (!ImGui.BeginTable("jobs", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerH))

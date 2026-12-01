@@ -36,6 +36,7 @@ internal sealed class AutoBarding : IDisposable
         if (!config.MatchJobAutomatically || !player.IsLoaded)
         {
             wasOut = false;
+            lastJob = 0;
             applyAt = null;
             return;
         }
@@ -44,19 +45,14 @@ internal sealed class AutoBarding : IDisposable
         var isOut = Barding.IsChocoboOut();
         var job = player.ClassJob.RowId;
 
+        // The first job seen after login isn't a change: worn barding may not be loaded yet.
         if (isOut && !wasOut)
             applyAt = now + AfterSummonMs;
-        else if (isOut && job != lastJob)
+        else if (lastJob != 0 && job != lastJob)
             applyAt = now + AfterJobChangeMs;
 
         wasOut = isOut;
         lastJob = job;
-
-        if (!isOut)
-        {
-            applyAt = null;
-            return;
-        }
 
         // Barding can't change mid-fight; wait until it's over.
         if (applyAt is not { } at || now < at || condition[ConditionFlag.InCombat])
