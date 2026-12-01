@@ -19,6 +19,8 @@
   - [ ] **GlamKit**: Compare As (`AgentItemComp.CompareItem` hook), Keep for Glam borders, Gear Selection toggle
   - [ ] **Commendable**: summary after a duty (`ActionEffectHandler.Receive` hook)
   - [ ] **Retainer Cooldown** HUD icon, **Chocobo Barding** `/cbarding job`
+  - [ ] **Grounded**: a flying mount jumps instead of taking off in a flight zone (`Control.GetFlightAllowedStatus` hook),
+        and `/grounded on` mid-flight lands you (`TerritoryInfo.FlyingDisabled`)
 
 ## API level bump (new Dalamud.NET.Sdk major)
 

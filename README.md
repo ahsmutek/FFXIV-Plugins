@@ -83,6 +83,11 @@ Remembers what other players chose to do for you during a duty (raises, partners
 used limit breaks, and shows it when the duty ends, so commending is easy. Bookmark players with a note from their
 right-click menu. `/commendable`
 
+### [Grounded](Grounded/)
+Explore on foot and on ground mounts again after unlocking flying: mounts jump instead of taking off, by default,
+per expansion or per zone, with temporary flight for gathering or quests. Your aether current progress is untouched.
+`/grounded`, also from a macro or Flick Wheel
+
 ### [Icon Atlas](IconAtlas/)
 Every game icon ID range, from job actions to map markers and plate frames, with the icons
 drawn from your game files. Search ranges or jump to an ID, then inspect and copy an icon's

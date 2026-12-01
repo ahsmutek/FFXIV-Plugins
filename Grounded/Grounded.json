@@ -1,0 +1,14 @@
+{
+  "Author": "Kotanna",
+  "Name": "Grounded",
+  "Punchline": "Explore on foot and on ground mounts again, as if flying weren't unlocked yet.",
+  "Description": "While Grounded is on, mounts can't take off: they jump, run and swim as they do before a zone's flying is unlocked. Set where you may fly by default, per expansion and per zone, allow flying for a while without changing those settings, and see the state in the server info bar. /grounded opens settings; /grounded toggle, on, off, status and fly work from a macro or Flick Wheel. Your flying progress is never changed.",
+  "ApplicableVersion": "any",
+  "IconUrl": "https://raw.githubusercontent.com/ahsmutek/FFXIV-Plugins/main/Grounded/images/icon.png",
+  "Tags": [
+    "flying",
+    "mount",
+    "exploration",
+    "immersion"
+  ]
+}
