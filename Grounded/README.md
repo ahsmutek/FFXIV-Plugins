@@ -15,7 +15,7 @@ taking off, as it does in a zone whose flying you haven't unlocked yet.
   dismount, or until you end it. Start or end it in settings or with `/grounded fly`; `/grounded fly zone`,
   `fly dismount` and `fly manual` pick how long. It also ends when Grounded is turned off or the game closes.
 - The server info bar shows **Grounded**, **Flight allowed** or **Temporary flight**; click it to turn Grounded on
-  or off. A notification says when flying becomes allowed or not, on entering a field zone or when you change it.
+  or off, or right-click it for settings. A notification says when flying becomes allowed or not, on entering a field zone or when you change it.
   Both can be turned off.
 - **Off while away from your home world** (in settings) lets you fly as usual while visiting another world or Data
   Center.

@@ -84,7 +84,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi += settings.Toggle;
 
         serverBarEntry = DtrBar.Get("Grounded");
-        serverBarEntry.OnClick = _ => grounding.Enabled = !grounding.Enabled;
+        serverBarEntry.OnClick = OnServerBarClick;
         announced = grounding.State;
         UpdateServerBar();
         grounding.Changed += OnChanged;
@@ -157,6 +157,14 @@ public sealed class Plugin : IDalamudPlugin
         grounding.AllowTemporarily(duration);
     }
 
+    private void OnServerBarClick(DtrInteractionEvent click)
+    {
+        if (click.ClickType == MouseClickType.Right)
+            settings.Toggle();
+        else
+            grounding.Enabled = !grounding.Enabled;
+    }
+
     private void OnSettingsChanged()
     {
         Save();
@@ -193,7 +201,7 @@ public sealed class Plugin : IDalamudPlugin
             FlightState.Temporary => "Temporary flight",
             _ => "Flight allowed",
         };
-        serverBarEntry.Tooltip = $"{grounding.Summary()}\nClick to turn Grounded {(config.Enabled ? "off" : "on")}.";
+        serverBarEntry.Tooltip = $"{grounding.Summary()}\nClick to turn Grounded {(config.Enabled ? "off" : "on")}, right-click for settings.";
     }
 
     private (uint Glyph, uint Color) WheelIcon() => grounding.State switch
