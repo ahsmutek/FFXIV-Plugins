@@ -21,7 +21,7 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
     // Min and Max are screen positions for ImGui; Scale is the slot's UI scale.
     public readonly record struct Slot(uint ItemId, Vector2 Min, Vector2 Max, float Scale);
 
-    private static readonly string[] Grids =
+    public static readonly string[] Grids =
     [
         "InventoryGrid", "InventoryGrid0", "InventoryGrid1",
         "InventoryGrid0E", "InventoryGrid1E", "InventoryGrid2E", "InventoryGrid3E",

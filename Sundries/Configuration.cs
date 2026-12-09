@@ -19,4 +19,8 @@ public sealed class Configuration : IPluginConfiguration
 
     // Restored when the game resets the minimap; null = within the game's range.
     public float? MinimapZoom { get; set; }
+
+    public bool SmallerCrossEnabled { get; set; } = true;
+
+    public float CrossScale { get; set; } = 0.6f;
 }

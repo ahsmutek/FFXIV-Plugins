@@ -20,6 +20,11 @@ the game has loaded.
 Minimap Zoom used to be its own plugin. Remove it once Sundries is installed; its settings carry over the
 first time Sundries loads.
 
+## Smaller Can't-Equip X
+
+Shrinks the blue X on gear your current job can't wear, in your bags, Armoury Chest, saddlebag and retainer.
+**Size** sets how small (60% by default).
+
 ## How it works
 
 Guide Highlight matches the guides' grid slots by icon against your current mount's or minion's icon, and
@@ -27,6 +32,12 @@ draws an ImGui border over the slot. The border is left out where another game w
 
 ClientStructs doesn't map the minimap's zoom, so Minimap Zoom reads it at a fixed offset in `_NaviMap` and
 only writes after checking it against the map image's scale. If a patch moves it, the minimap is left alone.
+
+The game draws the X as part of the slot's frame texture, so it can't be scaled apart from the frame. Smaller
+Can't-Equip X switches those frames to the plain frame while the window draws and back right after, so the game's
+state is untouched. It then draws the X smaller in the frame's corner, cut out of the same texture by colour (its
+blue and outline, leaving the frame border behind). Like Guide Highlight's border, it's left out where another game
+window covers the slot.
 
 ## Build
 

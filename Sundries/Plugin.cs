@@ -49,6 +49,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     private static ITextureProvider Textures { get; set; } = null!;
 
+    [PluginService]
+    private static IDataManager Data { get; set; } = null!;
+
     private readonly Configuration config;
     private readonly List<IModule> modules;
     private readonly WindowSystem windows = new("Sundries");
@@ -73,6 +76,7 @@ public sealed class Plugin : IDalamudPlugin
         [
             new GuideHighlight(GameGui, Objects, config, Save),
             new MinimapZoom(Framework, AddonLifecycle, ClientState, config, Save, Log),
+            new SmallerCross(AddonLifecycle, GameGui, Data, Textures, config, Save),
         ];
 
         settings = new SettingsWindow(modules, Save);
