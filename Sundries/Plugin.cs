@@ -77,6 +77,7 @@ public sealed class Plugin : IDalamudPlugin
             new GuideHighlight(GameGui, Objects, config, Save),
             new MinimapZoom(Framework, AddonLifecycle, ClientState, config, Save, Log),
             new SmallerCross(AddonLifecycle, GameGui, Data, Textures, config, Save),
+            new FishHighlight(GameGui, Data, config, Save),
         ];
 
         settings = new SettingsWindow(modules, Save);

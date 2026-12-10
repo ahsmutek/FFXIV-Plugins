@@ -7,6 +7,8 @@ public sealed class Configuration : IPluginConfiguration
 {
     public static readonly Vector4 DefaultGuideHighlightColor = new(1f, 0.8f, 0.3f, 1f);
 
+    public static readonly Vector4 DefaultFishHighlightColor = new(1f, 0.85f, 0.1f, 1f);
+
     public int Version { get; set; } = 1;
 
     public bool GuideHighlightEnabled { get; set; } = true;
@@ -23,4 +25,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool SmallerCrossEnabled { get; set; } = true;
 
     public float CrossScale { get; set; } = 0.6f;
+
+    public bool FishHighlightEnabled { get; set; } = true;
+
+    public bool FishHighlightAll { get; set; }
+
+    public Vector4 FishHighlightColor { get; set; } = DefaultFishHighlightColor;
 }

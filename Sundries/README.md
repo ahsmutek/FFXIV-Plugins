@@ -25,6 +25,12 @@ first time Sundries loads.
 Shrinks the blue X on gear your current job can't wear, in your bags, Armoury Chest, saddlebag and retainer.
 **Size** sets how small (60% by default).
 
+## Fish Highlight
+
+Tints fish you caught on ocean fishing routes in yellow in your bags, saddlebag and retainer, so you can see what to
+sell. **All fish** marks every fish instead. Bait and fish that can desynthesise into a minion (Ninja Betta) are
+never marked (colour in settings).
+
 ## How it works
 
 Guide Highlight matches the guides' grid slots by icon against your current mount's or minion's icon, and
@@ -38,6 +44,10 @@ Can't-Equip X switches those frames to the plain frame while the window draws an
 state is untouched. It then draws the X smaller in the frame's corner, cut out of the same texture by colour (its
 blue and outline, leaving the frame border behind). Like Guide Highlight's border, it's left out where another game
 window covers the slot.
+
+Fish Highlight takes ocean fishing fish from the fishing spots of the game's ocean fishing routes, keeping only
+Seafood items (a minion can be fished up there too). **All fish** marks anything in the Seafood category. The game
+data doesn't list desynthesis results, so the minion fish are a fixed list taken from Teamcraft's desynthesis data.
 
 ## Build
 

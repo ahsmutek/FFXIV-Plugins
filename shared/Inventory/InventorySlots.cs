@@ -106,6 +106,9 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
                          BorderThickness * slot.Scale);
     }
 
+    public static void DrawFill(ImDrawListPtr drawList, Slot slot, uint color) =>
+        drawList.AddRectFilled(slot.Min, slot.Max, color, BorderRounding * slot.Scale);
+
     // HQ icons are 1,000,000 on.
     public static uint IconOf(AtkComponentDragDrop* slot) => (uint)Math.Max(0, slot->GetIconId()) % 1_000_000;
 
