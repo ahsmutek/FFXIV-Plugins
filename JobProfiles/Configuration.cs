@@ -115,6 +115,10 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool ApplyOnLogin { get; set; } = true;
 
+    public static readonly Vector4 DefaultGuideHighlightColor = new(1f, 1f, 1f, 1f);
+    public bool HighlightGuides { get; set; } = true;
+    public Vector4 GuideHighlightColor { get; set; } = DefaultGuideHighlightColor;
+
     public string[] HudLayoutNames { get; set; } = ["", "", "", ""];
 
     public Dictionary<JobGroup, Profile> Groups { get; set; } = new();

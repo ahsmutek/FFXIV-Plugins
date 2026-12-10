@@ -87,6 +87,28 @@ internal sealed class ConfigWindow : Window
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        changed |= Toggle("##guides", "Border your job's mounts and minions",
+                          "In the Mount Guide and Minion Guide, borders the ones your current job uses.",
+                          config.HighlightGuides, on => config.HighlightGuides = on);
+        var color = config.GuideHighlightColor;
+        if (ImGui.ColorEdit4("Border colour", ref color, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoAlpha))
+        {
+            config.GuideHighlightColor = color;
+            changed = true;
+        }
+        if (color != Configuration.DefaultGuideHighlightColor)
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Reset"))
+            {
+                config.GuideHighlightColor = Configuration.DefaultGuideHighlightColor;
+                changed = true;
+            }
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         changed |= Toggle("##buttons", "Use controller buttons and keys",
                           "Turns everything set up on the Buttons tab on or off.",
                           config.BindingsEnabled, on => config.BindingsEnabled = on);

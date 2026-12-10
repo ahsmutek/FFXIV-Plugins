@@ -59,6 +59,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     private static IContextMenu ContextMenu { get; set; } = null!;
 
+    [PluginService]
+    private static IGameGui GameGui { get; set; } = null!;
+
     private readonly Configuration config;
     private readonly WindowSystem windows = new("JobProfiles");
     private readonly ConfigWindow configWindow;
@@ -71,6 +74,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ButtonsTab buttonsTab;
     private readonly PadNav padNav;
     private readonly GuideMenu guideMenu;
+    private readonly GuideHighlight guideHighlight;
 
     public Plugin()
     {
@@ -96,7 +100,8 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(configWindow);
         var guideWindow = new GuideWindow(config, Save, groups, PlayerState, catalog, icons);
         windows.AddWindow(guideWindow);
-        guideMenu = new GuideMenu(ContextMenu, guideWindow.Open);
+        guideMenu = new GuideMenu(ContextMenu, guideWindow.Open, PlayerState, groups, config, Save);
+        guideHighlight = new GuideHighlight(GameGui, Data, config, watcher.CurrentJob);
         padNav = new PadNav(Interop, Gamepad, Log, windows);
         PluginInterface.UiBuilder.Draw += Draw;
         PluginInterface.UiBuilder.OpenConfigUi += configWindow.Toggle;
@@ -122,6 +127,7 @@ public sealed class Plugin : IDalamudPlugin
         padNav.Paused = buttonsTab.Recording;
         padNav.Update();
         bindings.Navigating = padNav.Active;
+        guideHighlight.Draw();
         windows.Draw();
     }
 

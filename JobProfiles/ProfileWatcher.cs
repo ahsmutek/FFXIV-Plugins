@@ -45,6 +45,8 @@ internal sealed class ProfileWatcher : IDisposable
         mountPick = null;
     }
 
+    public Resolved CurrentJob() => player.IsLoaded ? Resolve(player.ClassJob.RowId) : new Resolved(null, [], []);
+
     private Resolved Resolve(uint classJobId)
     {
         if (groups.Of(classJobId) is not var (abbreviation, group))

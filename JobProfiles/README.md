@@ -48,7 +48,10 @@ list as it was.
 Right-clicking a mount in the Mount Guide or a minion in the Minion Guide offers **Job Profiles**:
 tick the roles and jobs that use it, then **Save** (or Y). A faint box follows the page above;
 changing it gives that page its own list, starting from what it inherited. Your current job is
-highlighted.
+highlighted. The guides also border the mounts and minions your current job uses.
+
+The same menu offers **Add to** or **Remove from** your current job, to change just its list in one
+click. Adding to a job that follows its role gives it its own list, starting from the role's.
 
 At the top of a page, the copy button copies another page's HUD layout, mounts, minions and, if
 ticked, button lines into this one, as they are on that page now. On a job, the bin stops
@@ -80,6 +83,7 @@ over other places, over Anywhere.
 - **Auto-apply on job change** turns HUD layouts, mounts and minions on or off; **Apply on login**
   also applies your job's settings a few seconds after you log in. **Apply for my current job now**
   (or `/jobprofiles apply`) applies them again, even with auto-apply off.
+- **Border your job's mounts and minions** turns the guide borders on or off, with their colour.
 - **Use controller buttons and keys** turns everything on the Buttons tab on or off.
 
 ## Buttons tab

@@ -24,6 +24,11 @@
     <None Include="../shared/Icons/LICENSE-tabler-icons.txt" Link="LICENSE-tabler-icons.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Slot bounds and borders for the guides, shared with Sundries. -->
+  <ItemGroup>
+    <Compile Include="../shared/Inventory/*.cs" LinkBase="shared/Inventory" />
+  </ItemGroup>
+
   <!-- Controller navigation in the windows, shared by most plugins. -->
   <ItemGroup>
     <Compile Include="../shared/Controller/*.cs" LinkBase="shared/Controller" />
