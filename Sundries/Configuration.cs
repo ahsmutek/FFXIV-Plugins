@@ -26,6 +26,8 @@ public sealed class Configuration : IPluginConfiguration
 
     public float CrossScale { get; set; } = 0.6f;
 
+    public bool DutyPopJobSwitchEnabled { get; set; } = true;
+
     public bool FishHighlightEnabled { get; set; } = true;
 
     public bool FishHighlightAll { get; set; }

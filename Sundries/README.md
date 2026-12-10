@@ -25,6 +25,11 @@ first time Sundries loads.
 Shrinks the blue X on gear your current job can't wear, in your bags, Armoury Chest, saddlebag and retainer.
 **Size** sets how small (60% by default).
 
+## Duty Pop Job Switch
+
+When a duty pops for a job you're not on, **Commence** switches to that job's gear set (the highest item level one
+if there are several) and then commences. Turn off Job Auto Switcher if you use it, so they don't both act.
+
 ## Fish Highlight
 
 Tints fish you caught on ocean fishing routes in yellow in your bags, saddlebag and retainer, so you can see what to
@@ -44,6 +49,10 @@ Can't-Equip X switches those frames to the plain frame while the window draws an
 state is untouched. It then draws the X smaller in the frame's corner, cut out of the same texture by colour (its
 blue and outline, leaving the frame border behind). Like Guide Highlight's border, it's left out where another game
 window covers the slot.
+
+Duty Pop Job Switch reads the queued job from the game's duty finder state. A Commence click on another job is held
+back, the gear set equipped, and Commence pressed again as soon as your job has changed (or an error shown after 5
+seconds). If you have no gear set for the job, the click goes through and the game shows its usual error.
 
 Fish Highlight takes ocean fishing fish from the fishing spots of the game's ocean fishing routes, keeping only
 Seafood items (a minion can be fished up there too). **All fish** marks anything in the Seafood category. The game

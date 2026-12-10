@@ -52,6 +52,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     private static IDataManager Data { get; set; } = null!;
 
+    [PluginService]
+    private static IToastGui Toasts { get; set; } = null!;
+
     private readonly Configuration config;
     private readonly List<IModule> modules;
     private readonly WindowSystem windows = new("Sundries");
@@ -77,6 +80,7 @@ public sealed class Plugin : IDalamudPlugin
             new GuideHighlight(GameGui, Objects, config, Save),
             new MinimapZoom(Framework, AddonLifecycle, ClientState, config, Save, Log),
             new SmallerCross(AddonLifecycle, GameGui, Data, Textures, config, Save),
+            new DutyPopJobSwitch(AddonLifecycle, Framework, GameGui, Objects, Data, Toasts, config),
             new FishHighlight(GameGui, Data, config, Save),
         ];
 
