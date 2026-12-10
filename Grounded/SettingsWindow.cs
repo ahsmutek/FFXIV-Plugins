@@ -46,7 +46,7 @@ internal sealed class SettingsWindow : Window
 
     private void DrawStatus()
     {
-        var color = grounding.State switch
+        var color = grounding.ShownState switch
         {
             FlightState.Grounded => ImGuiColors.DalamudOrange,
             FlightState.Temporary => ImGuiColors.TankBlue,

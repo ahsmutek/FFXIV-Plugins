@@ -195,7 +195,7 @@ public sealed class Plugin : IDalamudPlugin
         serverBarEntry.Shown = config.ShowInServerBar;
         if (!config.ShowInServerBar)
             return;
-        serverBarEntry.Text = grounding.State switch
+        serverBarEntry.Text = grounding.ShownState switch
         {
             FlightState.Grounded => "Grounded",
             FlightState.Temporary => "Temporary flight",
@@ -204,7 +204,7 @@ public sealed class Plugin : IDalamudPlugin
         serverBarEntry.Tooltip = $"{grounding.Summary()}\nClick to turn Grounded {(config.Enabled ? "off" : "on")}, right-click for settings.";
     }
 
-    private (uint Glyph, uint Color) WheelIcon() => grounding.State switch
+    private (uint Glyph, uint Color) WheelIcon() => grounding.ShownState switch
     {
         FlightState.Grounded => ((uint)FontAwesomeIcon.ShoePrints, GroundedColor),
         FlightState.Temporary => ((uint)FontAwesomeIcon.Feather, TemporaryColor),

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 
@@ -63,6 +64,11 @@ internal sealed class Grounding : IDisposable
 
     public FlightState State { get; private set; }
 
+    public FlightState ShownState => State == FlightState.Allowed && !FlyingPossibleHere ? FlightState.Grounded : State;
+
+    // Outside field zones the game only allows flying in a few places, such as the Diadem, which need a zone setting.
+    public bool FlyingPossibleHere => zones.IsFlightZone(Territory) || config.Zones.GetValueOrDefault(Territory);
+
     public bool AwayFromHome { get; private set; }
 
     public bool Off => !config.Enabled || AwayFromHome;
@@ -119,6 +125,9 @@ internal sealed class Grounding : IDisposable
 
     public string Summary()
     {
+        var zone = zones.Get(Territory)?.Name is { Length: > 0 } name ? name : "This zone";
+        if (State != FlightState.Temporary && !FlyingPossibleHere)
+            return $"{zone}: no flying here.";
         if (!config.Enabled)
             return "Grounded is off: flying works as usual.";
         if (AwayFromHome)
@@ -127,7 +136,6 @@ internal sealed class Grounding : IDisposable
             return $"Flying allowed {Until(duration)}.";
 
         var (allowed, source) = RuleFor(Territory);
-        var zone = zones.Get(Territory)?.Name is { Length: > 0 } name ? name : "This zone";
         var why = source switch
         {
             RuleSource.Zone => "set for this zone",
