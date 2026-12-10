@@ -494,7 +494,7 @@ internal sealed class MainWindow : Window
 
     private static bool Teaches(Found found, Spell shown)
     {
-        foreach (var (taught, _) in found.Spells)
+        foreach (var (taught, _, _) in found.Spells)
         {
             if (taught == shown)
                 return true;

@@ -29,7 +29,8 @@ The window works with a controller like the others (D-pad, A, B, L1/R1, Y for a 
 ## Enemy markers
 
 Enemies within range that teach a spell you haven't learned get its icon over their head, with a gold star for tracked
-spells. The marker can instead be the Blue Mage job icon, plain or framed, or any game icon (picked in Icon Atlas if it's
+spells. On Blue Mage, once an enemy has used a spell it teaches, that marker gets a green tick: kill it now to have a
+chance to learn it. The marker can instead be the Blue Mage job icon, plain or framed, or any game icon (picked in Icon Atlas if it's
 loaded); then an enemy gets one marker however many spells it teaches. Settings also choose which spells get markers, whether they show on jobs other than Blue Mage
 and inside duties, and the markers' look and range. Markers hide in cutscenes and while the UI is hidden.
 
@@ -50,6 +51,10 @@ Spell sources come from [FFXIV Collect](https://ffxivcollect.com)'s spell list, 
 names are matched to the game's IDs at load, so enemies are recognised by name ID and zone in any language. Its map
 coordinates are rounded, so a ring marks an area rather than a spawn point; sources without coordinates show no map.
 `/cluemage debug` logs anything that didn't match, and the spellbook's slots.
+
+An enemy using its spell is seen in the actions the game receives. Enemies use their own copy of a spell, so it's matched
+by name, and a boss's spell cast by an untargetable helper counts for the boss; `/cluemage debug` also lists spells no
+enemy action is named like.
 
 Learned spells, unlocked duties and attuned aetherytes are read from your character's state, which works on any job. The
 spellbook lookup reads the book's slots and the controller's cursor and draws over it, as GlamKit does in Gear Selection;

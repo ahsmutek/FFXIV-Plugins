@@ -66,6 +66,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SpellData data;
     private readonly Learned learned;
     private readonly Tracking tracking;
+    private readonly Witnessed witnessed;
     private readonly Detector detector;
     private readonly WorldMarkers worldMarkers;
     private readonly MapMarkers mapMarkers;
@@ -82,7 +83,8 @@ public sealed class Plugin : IDalamudPlugin
         data = new SpellData(DataManager);
         learned = new Learned(Framework, ClientState, PlayerState, UnlockState, data);
         tracking = new Tracking(PlayerState, config, Save);
-        detector = new Detector(Framework, ObjectTable, ClientState, PlayerState, Condition, data, learned, tracking, config);
+        witnessed = new Witnessed(Interop, ClientState, ObjectTable, PlayerState, DataManager, Log, data);
+        detector = new Detector(Framework, ObjectTable, ClientState, PlayerState, Condition, data, learned, tracking, witnessed, config);
         worldMarkers = new WorldMarkers(GameGui, Condition, Textures, detector, config);
         mapMarkers = new MapMarkers(Framework, GameGui, ClientState, data, learned, tracking, config);
         iconPicker = new IconPicker(PluginInterface, "ClueMage");
@@ -152,6 +154,7 @@ public sealed class Plugin : IDalamudPlugin
         Log.Info($"{data.Spells.Count} spells: {learned.Count(SpellState.Learned)} learned, {learned.Count(SpellState.Unlearned)} " +
                  $"unlearned, {learned.Count(SpellState.Unknown)} unknown.");
         Log.Info(data.Unmatched.Count == 0 ? "Every source matched the game data." : "Not matched: " + string.Join(", ", data.Unmatched));
+        witnessed.Dump();
         spellbook.Dump();
         ChatGui.Print("Written to /xllog.", ChatTag);
     }
@@ -196,6 +199,7 @@ public sealed class Plugin : IDalamudPlugin
         padNav.Dispose();
         mapMarkers.Dispose();
         detector.Dispose();
+        witnessed.Dispose();
         learned.Dispose();
     }
 }
