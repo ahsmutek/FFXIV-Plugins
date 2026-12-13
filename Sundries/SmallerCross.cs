@@ -110,7 +110,12 @@ internal sealed unsafe class SmallerCross : IModule
                 var size = texture.Size / HighResScale * unit * config.CrossScale;
                 var inset = unit * CrossInset;
                 var min = new Vector2(bounds.Min.X + inset, bounds.Max.Y - inset - size.Y);
-                drawList.AddImage(texture.Handle, min, min + size);
+                foreach (var (clipMin, clipMax) in InventorySlots.Uncovered(bounds))
+                {
+                    drawList.PushClipRect(clipMin, clipMax, true);
+                    drawList.AddImage(texture.Handle, min, min + size);
+                    drawList.PopClipRect();
+                }
             }
         }
     }

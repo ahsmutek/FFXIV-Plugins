@@ -18,8 +18,8 @@ namespace Inventory;
 // which item a slot holds).
 internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
 {
-    // Min and Max are screen positions for ImGui; Scale is the slot's UI scale.
-    public readonly record struct Slot(uint ItemId, Vector2 Min, Vector2 Max, float Scale);
+    // Min and Max are screen positions for ImGui; Scale is the slot's UI scale; Owner is the addon showing it.
+    public readonly record struct Slot(uint ItemId, Vector2 Min, Vector2 Max, float Scale, nint Owner);
 
     public static readonly string[] Grids =
     [
@@ -31,6 +31,8 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
     private const string Saddlebag = "InventoryBuddy";
     private const float BorderThickness = 2f;
     private const float BorderRounding = 6f;
+
+    private static readonly List<(Vector2 Min, Vector2 Max)> clips = [];
 
     private readonly Dictionary<uint, uint> icons = [];
     private readonly List<Slot> slots = [];
@@ -62,7 +64,7 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
         return slots;
     }
 
-    // Adds a window's shown, uncovered slots holding the item its sorter puts there, the first at sorter index first.
+    // Adds a window's shown slots holding the item its sorter puts there, the first at sorter index first.
     public void Add(List<Slot> into, AtkUnitBase* addon, Span<Pointer<AtkComponentDragDrop>> window, int first,
                     ItemOrderModuleSorter* sorter)
     {
@@ -84,7 +86,7 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
         }
     }
 
-    // Where a slot is on screen, or null while it's hidden or covered.
+    // Where a slot is on screen, or null while it's hidden.
     public static Slot? Bounds(AtkUnitBase* addon, AtkComponentDragDrop* slot, uint itemId) =>
         Bounds(addon, &slot->OwnerNode->AtkResNode, itemId);
 
@@ -95,19 +97,31 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
         var scale = addon->Scale * node->ScaleX;
         var min = ImGui.GetMainViewport().Pos + new Vector2(node->ScreenX, node->ScreenY);
         var max = min + new Vector2(node->Width, node->Height) * scale;
-        return Covered(addon, min, max) ? null : new Slot(itemId, min, max, scale);
+        return new Slot(itemId, min, max, scale, (nint)addon);
     }
 
     // inset counts border widths, so a second border can sit inside the first.
     public static void DrawBorder(ImDrawListPtr drawList, Slot slot, uint color, int inset = 0)
     {
         var offset = new Vector2(inset * BorderThickness * slot.Scale);
-        drawList.AddRect(slot.Min + offset, slot.Max - offset, color, BorderRounding * slot.Scale, ImDrawFlags.None,
-                         BorderThickness * slot.Scale);
+        foreach (var (min, max) in Uncovered(slot))
+        {
+            drawList.PushClipRect(min, max, true);
+            drawList.AddRect(slot.Min + offset, slot.Max - offset, color, BorderRounding * slot.Scale, ImDrawFlags.None,
+                             BorderThickness * slot.Scale);
+            drawList.PopClipRect();
+        }
     }
 
-    public static void DrawFill(ImDrawListPtr drawList, Slot slot, uint color) =>
-        drawList.AddRectFilled(slot.Min, slot.Max, color, BorderRounding * slot.Scale);
+    public static void DrawFill(ImDrawListPtr drawList, Slot slot, uint color)
+    {
+        foreach (var (min, max) in Uncovered(slot))
+        {
+            drawList.PushClipRect(min, max, true);
+            drawList.AddRectFilled(slot.Min, slot.Max, color, BorderRounding * slot.Scale);
+            drawList.PopClipRect();
+        }
+    }
 
     // HQ icons are 1,000,000 on.
     public static uint IconOf(AtkComponentDragDrop* slot) => (uint)Math.Max(0, slot->GetIconId()) % 1_000_000;
@@ -147,8 +161,56 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
         return true;
     }
 
-    // Game windows draw under ImGui, so a mark is left out where any game window drawn above its own overlaps it.
-    public static bool Covered(AtkUnitBase* owner, Vector2 min, Vector2 max) => Cover(owner, min, max) != null;
+    public static bool Covered(Slot slot) => Cover((AtkUnitBase*)slot.Owner, slot.Min, slot.Max) != null;
+
+    // Game windows draw under ImGui, so marks are clipped to these pieces of the screen, which leave out every game
+    // window drawn above the owner that overlaps min..max. The pieces don't overlap, so a see-through fill isn't
+    // blended twice. Reused from call to call.
+    public static List<(Vector2 Min, Vector2 Max)> Uncovered(AtkUnitBase* owner, Vector2 min, Vector2 max)
+    {
+        var viewport = ImGui.GetMainViewport();
+        clips.Clear();
+        clips.Add((viewport.Pos, viewport.Pos + viewport.Size));
+        var manager = RaptureAtkUnitManager.Instance();
+        if (manager == null || owner == null)
+            return clips;
+
+        var list = &manager->AtkUnitManager.AllLoadedUnitsList;
+        for (var i = 0; i < list->Count; i++)
+        {
+            if (CoverBounds(list->Entries[i].Value, owner) is { } cover && Overlaps(cover.Min, cover.Max, min, max))
+                Cut(cover.Min, cover.Max);
+        }
+        return clips;
+    }
+
+    // A border's stroke straddles the slot's edge.
+    public static List<(Vector2 Min, Vector2 Max)> Uncovered(Slot slot)
+    {
+        var stroke = new Vector2(BorderThickness * slot.Scale / 2);
+        return Uncovered((AtkUnitBase*)slot.Owner, slot.Min - stroke, slot.Max + stroke);
+    }
+
+    private static void Cut(Vector2 coverMin, Vector2 coverMax)
+    {
+        for (var i = clips.Count - 1; i >= 0; i--)
+        {
+            var (min, max) = clips[i];
+            if (!Overlaps(coverMin, coverMax, min, max))
+                continue;
+            clips.RemoveAt(i);
+            var top = MathF.Max(min.Y, coverMin.Y);
+            var bottom = MathF.Min(max.Y, coverMax.Y);
+            if (coverMin.Y > min.Y)
+                clips.Add((min, new Vector2(max.X, coverMin.Y)));
+            if (coverMax.Y < max.Y)
+                clips.Add((new Vector2(min.X, coverMax.Y), max));
+            if (coverMin.X > min.X)
+                clips.Add((new Vector2(min.X, top), new Vector2(coverMin.X, bottom)));
+            if (coverMax.X < max.X)
+                clips.Add((new Vector2(coverMax.X, top), new Vector2(max.X, bottom)));
+        }
+    }
 
     private static AtkUnitBase* Cover(AtkUnitBase* owner, Vector2 min, Vector2 max)
     {
@@ -156,26 +218,33 @@ internal sealed unsafe class InventorySlots(IGameGui gameGui, IDataManager data)
         if (manager == null || owner == null)
             return null;
 
-        var offset = ImGui.GetMainViewport().Pos;
-        var screen = ImGui.GetMainViewport().Size;
         var list = &manager->AtkUnitManager.AllLoadedUnitsList;
         for (var i = 0; i < list->Count; i++)
         {
             var cover = list->Entries[i].Value;
-            if (cover == null || cover == owner || cover->RootNode == null || !cover->IsVisible || cover->Alpha == 0 ||
-                !Above(cover, owner) || Related(cover, owner))
-                continue;
-            var coverMin = offset + new Vector2(cover->X, cover->Y);
-            var size = new Vector2(cover->RootNode->Width, cover->RootNode->Height) * cover->Scale;
-            // Full-screen layers such as screen text and fades are see-through.
-            if (size.X >= screen.X * 0.9f && size.Y >= screen.Y * 0.9f)
-                continue;
-            var coverMax = coverMin + size;
-            if (min.X < coverMax.X && max.X > coverMin.X && min.Y < coverMax.Y && max.Y > coverMin.Y)
+            if (CoverBounds(cover, owner) is { } bounds && Overlaps(bounds.Min, bounds.Max, min, max))
                 return cover;
         }
         return null;
     }
+
+    // Where a game window drawn above owner is on screen, or null when it can't hide owner's slots.
+    private static (Vector2 Min, Vector2 Max)? CoverBounds(AtkUnitBase* cover, AtkUnitBase* owner)
+    {
+        if (cover == null || cover == owner || cover->RootNode == null || !cover->IsVisible || cover->Alpha == 0 ||
+            !Above(cover, owner) || Related(cover, owner))
+            return null;
+        var viewport = ImGui.GetMainViewport();
+        var min = viewport.Pos + new Vector2(cover->X, cover->Y);
+        var size = new Vector2(cover->RootNode->Width, cover->RootNode->Height) * cover->Scale;
+        // Full-screen layers such as screen text and fades are see-through.
+        if (size.X >= viewport.Size.X * 0.9f && size.Y >= viewport.Size.Y * 0.9f)
+            return null;
+        return (min, min + size);
+    }
+
+    private static bool Overlaps(Vector2 aMin, Vector2 aMax, Vector2 bMin, Vector2 bMax) =>
+        aMin.X < bMax.X && aMax.X > bMin.X && aMin.Y < bMax.Y && aMax.Y > bMin.Y;
 
     // The draw order runs across depth layers, front first: the cursor's is lowest.
     private static bool Above(AtkUnitBase* a, AtkUnitBase* b) => a->DrawOrderIndex < b->DrawOrderIndex;

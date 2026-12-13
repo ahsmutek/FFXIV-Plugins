@@ -287,9 +287,20 @@ internal sealed unsafe class SlotHighlight
                            bool later, bool wished, bool removal)
     {
         var count = (glam ? 1 : 0) + (later ? 1 : 0) + (wished ? 1 : 0) + (removal ? 1 : 0);
-        var width = count * size + (count - 1) * gap;
-        if (count == 0 || InventorySlots.Covered(owner, min, min + new Vector2(width, size)))
+        if (count == 0)
             return;
+        var width = count * size + (count - 1) * gap;
+        foreach (var (clipMin, clipMax) in InventorySlots.Uncovered(owner, min, min + new Vector2(width, size)))
+        {
+            drawList.PushClipRect(clipMin, clipMax, true);
+            DrawMarkIcons(drawList, min, size, gap, glam, later, wished, removal);
+            drawList.PopClipRect();
+        }
+    }
+
+    private void DrawMarkIcons(ImDrawListPtr drawList, Vector2 min, float size, float gap, bool glam, bool later,
+                               bool wished, bool removal)
+    {
         if (glam)
         {
             TablerIcons.DrawAt(drawList, TablerIcon.Hanger, min, size, ImGui.GetColorU32(config.KeeperColor));

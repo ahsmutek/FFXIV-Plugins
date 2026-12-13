@@ -162,7 +162,10 @@ internal sealed unsafe class SpellbookLink(IGameGui gameGui, IGamepadState gamep
     }
 
     private static InventorySlots.Slot? Bounds(AddonAOZNotebook* addon, int slot, Spell spell) =>
-        SlotNode(addon, slot) is var node && node != null ? InventorySlots.Bounds(&addon->AtkUnitBase, node, spell.Id) : null;
+        SlotNode(addon, slot) is var node && node != null &&
+        InventorySlots.Bounds(&addon->AtkUnitBase, node, spell.Id) is { } bounds && !InventorySlots.Covered(bounds)
+            ? bounds
+            : null;
 
     private static AtkResNode* SlotNode(AddonAOZNotebook* addon, int slot)
     {

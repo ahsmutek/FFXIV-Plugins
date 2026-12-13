@@ -124,8 +124,9 @@ internal sealed unsafe class GearSelectionToggle(IGameGui gameGui, IGamepadState
     {
         var node = ItemLists.SlotNode(addon->ItemSlots[slot]);
         var itemId = ItemLists.DresserItemAt(slot);
-        return node != null && Markable(itemId) && highlight.DresserSlotShows(addon, slot, itemId)
-            ? InventorySlots.Bounds(&addon->AtkUnitBase, node, itemId)
+        return node != null && Markable(itemId) && highlight.DresserSlotShows(addon, slot, itemId) &&
+               InventorySlots.Bounds(&addon->AtkUnitBase, node, itemId) is { } bounds && !InventorySlots.Covered(bounds)
+            ? bounds
             : null;
     }
 
