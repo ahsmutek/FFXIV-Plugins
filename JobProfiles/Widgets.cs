@@ -75,7 +75,7 @@ internal sealed class Widgets(ShortcutCatalog catalog, ShortcutPicker picker, Co
         if (list.Count == 0)
         {
             ImGui.AlignTextToFramePadding();
-            ImGui.TextDisabled("Nothing yet: click Add to pick a macro, command, menu, item, emote…");
+            ImGui.TextDisabled("Nothing yet: add a macro, menu, item, emote…");
             ImGui.SameLine();
         }
         if (ImGui.SmallButton("Add"))
@@ -199,6 +199,30 @@ internal sealed class Widgets(ShortcutCatalog catalog, ShortcutPicker picker, Co
         }
 
         return changed;
+    }
+
+    // A small button that opens the options as a list to add one from.
+    public bool AddMenu<T>(string label, List<(T Value, string Label)> options, out T picked)
+    {
+        picked = default!;
+        if (ImGui.SmallButton(label))
+            ImGui.OpenPopup("##add");
+        ImGui.SetNextWindowSizeConstraints(new Vector2(200f * ImGuiHelpers.GlobalScale, 0),
+                                           new Vector2(float.MaxValue, ImGui.GetTextLineHeightWithSpacing() * 20));
+        if (!ImGui.BeginPopup("##add"))
+            return false;
+
+        SearchBox();
+        var chosen = false;
+        for (var i = 0; i < options.Count; i++)
+        {
+            if (!Matches(true, options[i].Label) || !ImGui.Selectable($"{options[i].Label}##{i}"))
+                continue;
+            picked = options[i].Value;
+            chosen = true;
+        }
+        ImGui.EndPopup();
+        return chosen;
     }
 
     public static float ComboWidth(IEnumerable<string> labels, float width)

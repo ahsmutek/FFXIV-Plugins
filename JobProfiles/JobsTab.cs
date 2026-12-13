@@ -394,8 +394,9 @@ internal sealed class JobsTab(Configuration config, JobGroups groups, IPlayerSta
                    dimmed: lines == 0);
 
         const string add = "+ Line";
+        var canAdd = buttons.CanAddRule(page);
         Cards.Right(ImGui.CalcTextSize(add).X + ImGui.GetStyle().FramePadding.X * 2);
-        ImGui.BeginDisabled(!buttons.CanAddRule);
+        ImGui.BeginDisabled(!canAdd);
         if (ImGui.Button(add))
         {
             buttons.AddRule(page);
@@ -404,7 +405,9 @@ internal sealed class JobsTab(Configuration config, JobGroups groups, IPlayerSta
         }
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(buttons.CanAddRule ? ButtonsTab.AddRuleHelp : "Add a button or key on the Buttons tab first.");
+            ImGui.SetTooltip(canAdd ? ButtonsTab.AddRuleHelp :
+                             config.Bindings.Count == 0 ? "Add a button or key on the Buttons tab first." :
+                             "Every button has a line here already. Use + If or + Else if on its line.");
         Fold(id, open);
 
         if (body)

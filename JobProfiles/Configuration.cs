@@ -41,14 +41,14 @@ public sealed class Profile
 public sealed class Rule
 {
     public string Uid { get; set; } = Guid.NewGuid().ToString("N");
-    // Creation time, so a page lists its lines in a fixed order whichever button they're on.
+    // The line's creation time, so a page lists its lines in a fixed order whichever button they're on.
     public long Created { get; set; }
     // When set, Group is ignored.
     public string? Job { get; set; }
     // Both null = anyone.
     public JobGroup? Group { get; set; }
     // Any one matching is enough; empty = anywhere. "o" outside duties, "d" any duty, "c" in combat,
-    // "p" in a party, "t:5" one duty type.
+    // "p" in a party, "f" flying not unlocked in this zone, "t:5" one duty type.
     public List<string> Places { get; set; } = new();
 
     // Legacy, read by Migrate only: 1 outside duties, 2 any duty, 3 the duty type in ContentType,
@@ -89,6 +89,7 @@ public sealed class Binding
     // Modifiers are stored as CONTROL, SHIFT, MENU.
     public GamepadButtons Buttons { get; set; }
     public List<VirtualKey> Keys { get; set; } = new();
+    // A page's rules for this button are an if / else if / else: the first that matches, in this order, wins.
     public List<Rule> Rules { get; set; } = new();
 
     // Legacy, read by Migrate only.
@@ -109,7 +110,7 @@ public sealed class Binding
 
 public sealed class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 3;
+    public int Version { get; set; } = 4;
 
     public bool Enabled { get; set; } = true;
 
@@ -178,12 +179,18 @@ public sealed class Configuration : IPluginConfiguration
             changed = true;
         }
 
-        if (Version < 3)
+        // Duty types used to win over other places, and those over anywhere, whatever the order.
+        if (Version < 4)
         {
-            Version = 3;
+            foreach (var binding in Bindings)
+                binding.Rules = binding.Rules.OrderByDescending(PlaceRank).ToList();
+            Version = 4;
             changed = true;
         }
 
         return changed;
+
+        static int PlaceRank(Rule rule) =>
+            rule.Places.Count == 0 ? 0 : rule.Places.All(p => p == "f" || p.StartsWith("t:")) ? 2 : 1;
     }
 }

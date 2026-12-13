@@ -36,7 +36,7 @@ A job follows its role, and a combat role follows **Combat jobs**. Their pages s
 inherit from and what they override, and each card has **Inherit** and **Customize**:
 Customize starts from what it inherited, or opens the picker when that's nothing; mounts or minions
 saved with none chosen go back to Inherit. A card with nothing to show doesn't open. Button lines
-don't inherit as a whole; the most specific line for a button wins (below).
+don't inherit as a whole; each button follows the most specific page that sets it (below).
 
 The pencil chip on Mounts or Minions opens your mounts or minions as a grid like the game's
 guides: D-pad to move, A to tick, X to search. The ones already chosen come first; **Hide
@@ -62,8 +62,14 @@ customising it after asking: it follows its role again and loses its own setting
 ### Buttons on a page
 
 **+ Line** on the Buttons card adds a line: the **button**, **where**, and **what**. **Where** is
-Anywhere, or any of Outside duties, In any duty, In combat, In a party and the duty types; one
-of them being true is enough. **What** is:
+Anywhere, or any of Outside duties, In any duty, In combat, In a party, Flying not unlocked and the
+duty types; one of them being true is enough. Flying not unlocked is any zone whose flying you can
+still unlock, so never a town or duty.
+
+A button has one line per page. **+ If** and **+ Else if** add places where it does something different, and
+**+ Else** what it does everywhere else. The first that's true from the top wins; the arrow moves one up.
+
+**What** is:
 
 - **Do something**: a list of steps, picked like Flick Wheel's shortcuts (menus, actions,
   items, emotes, macros) or typed as chat commands. Steps run in order; `/wait 2` pauses. They
@@ -75,8 +81,8 @@ of them being true is enough. **What** is:
 - **Open Flick Wheel**: holds one of [Flick Wheel](../FlickWheel/)'s hotkeys open, chosen by
   name, while the button is held: hold, flick, let go. The hotkey doesn't need a key.
 
-The most specific line wins: job over role over Combat jobs over All jobs, and only duty types
-over other places, over Anywhere.
+When several pages set the same button, job wins over role over Combat jobs over All jobs. A page whose line
+has no Else and nothing true leaves the button to the next one.
 
 ## Settings tab
 

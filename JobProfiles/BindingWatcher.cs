@@ -26,6 +26,7 @@ internal sealed class BindingWatcher : IDisposable
     private readonly Configuration config;
     private readonly JobGroups groups;
     private readonly Duties duties;
+    private readonly Flight flight;
     private readonly MacroRunner runner;
     private readonly FlickWheelLink flickWheel;
 
@@ -41,7 +42,7 @@ internal sealed class BindingWatcher : IDisposable
 
     public BindingWatcher(IFramework framework, IGamepadState gamepad, IKeyState keys, IPlayerState player,
                           ICondition condition, IPartyList party, Configuration config, JobGroups groups,
-                          Duties duties, MacroRunner runner, FlickWheelLink flickWheel)
+                          Duties duties, Flight flight, MacroRunner runner, FlickWheelLink flickWheel)
     {
         this.condition = condition;
         this.party = party;
@@ -53,6 +54,7 @@ internal sealed class BindingWatcher : IDisposable
         this.config = config;
         this.groups = groups;
         this.duties = duties;
+        this.flight = flight;
         this.runner = runner;
         framework.Update += OnUpdate;
     }
@@ -100,6 +102,7 @@ internal sealed class BindingWatcher : IDisposable
                               "d" => inDuty,
                               "c" => inCombat,
                               "p" => inParty,
+                              "f" => flight.Locked(),
                               _ => place == dutyType,
                           })))
                       .OrderByDescending(Specificity)
@@ -116,8 +119,7 @@ internal sealed class BindingWatcher : IDisposable
     }
 
     private static int Specificity(Rule rule) =>
-        (rule.Job != null ? 20 : rule.Group == JobGroup.Combat ? 5 : rule.Group != null ? 10 : 0) +
-        (rule.Places.Count == 0 ? 0 : rule.Places.All(p => p.StartsWith("t:")) ? 2 : 1);
+        rule.Job != null ? 3 : rule.Group == JobGroup.Combat ? 1 : rule.Group != null ? 2 : 0;
 
     private void OnUpdate(IFramework _)
     {

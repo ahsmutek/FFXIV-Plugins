@@ -5,6 +5,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.GamePad;
 using Dalamud.Game.ClientState.Keys;
+using Dalamud.Interface.Utility;
 using Dalamud.Plugin.Services;
 using Icons;
 
@@ -142,7 +143,7 @@ internal sealed class ButtonsTab
 
         ImGui.SameLine();
         var name = binding.Name;
-        ImGui.SetNextItemWidth(180f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(180f * ImGuiHelpers.GlobalScale);
         if (ImGui.InputTextWithHint("##name", "Name, e.g. Emotes wheel", ref name, 40))
         {
             binding.Name = name;
@@ -192,8 +193,7 @@ internal sealed class ButtonsTab
         {
             var rules = binding.Rules.OrderBy(r => r.Job != null ? 3 : r.Group == JobGroup.Combat ? 1 : r.Group != null ? 2 : 0)
                                .ThenBy(r => (int?)r.Group ?? -1)
-                               .ThenBy(r => r.Job)
-                               .ThenBy(WhereLabel);
+                               .ThenBy(r => r.Job);
             foreach (var rule in rules)
             {
                 var what = rule.OpensWheel ? $"opens Flick Wheel's {flickWheel.NameOf(rule.WheelHotkey!)}"
@@ -208,6 +208,7 @@ internal sealed class ButtonsTab
         return changed;
     }
 
+    // A line is one button with the branches this page gives it, tried in order.
     public bool DrawBehaviour(string who)
     {
         if (config.Bindings.Count == 0)
@@ -217,62 +218,49 @@ internal sealed class ButtonsTab
         }
 
         var changed = false;
-
-        (Binding Binding, Rule Rule)? remove = null;
-        (Binding From, Binding To, Rule Rule)? move = null;
-        var rules = config.Bindings.SelectMany(b => b.Rules.Where(r => WhoKey(r) == who).Select(r => (Binding: b, Rule: r)))
-                          .OrderBy(x => x.Rule.Created)
-                          .ToList();
-        foreach (var (binding, rule) in rules)
+        Action? edit = null;
+        var lines = config.Bindings.Select(b => (Binding: b, Branches: Branches(b, who)))
+                          .Where(l => l.Branches.Count > 0)
+                          .OrderBy(l => l.Branches.Min(r => r.Created));
+        foreach (var (binding, branches) in lines)
         {
-            ImGui.PushID(rule.Uid);
-            ImGui.BeginGroup();
-            changed |= DrawRule(binding, rule, ref remove, ref move);
-            ImGui.EndGroup();
-            if (rule.Uid == added.Uid && Environment.TickCount64 - added.At < 2000)
+            for (var i = 0; i < branches.Count; i++)
             {
-                ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin() - new Vector2(4f), ImGui.GetItemRectMax() + new Vector2(4f),
-                                                  ImGui.GetColorU32(ImGuiCol.CheckMark), 4f, ImDrawFlags.None, 2f);
-                if (added.Scroll)
+                ImGui.PushID(branches[i].Uid);
+                ImGui.BeginGroup();
+                changed |= DrawBranch(who, binding, branches, i, ref edit);
+                ImGui.EndGroup();
+                if (branches[i].Uid == added.Uid && Environment.TickCount64 - added.At < 2000)
                 {
-                    ImGui.SetScrollHereY(1f);
-                    added.Scroll = false;
+                    ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin() - new Vector2(4f), ImGui.GetItemRectMax() + new Vector2(4f),
+                                                      ImGui.GetColorU32(ImGuiCol.CheckMark), 4f, ImDrawFlags.None, 2f);
+                    if (added.Scroll)
+                    {
+                        ImGui.SetScrollHereY(1f);
+                        added.Scroll = false;
+                    }
                 }
+                ImGui.PopID();
             }
-            ImGui.PopID();
         }
 
-        if (remove is var (fromBinding, removed))
-        {
-            fromBinding.Rules.Remove(removed);
-            changed = true;
-        }
-        if (move is var (from, to, moved))
-        {
-            from.Rules.Remove(moved);
-            to.Rules.Add(moved);
-            changed = true;
-        }
-
-        return changed;
+        if (edit == null)
+            return changed;
+        edit();
+        return true;
     }
 
     public const string AddRuleHelp =
-        "Make one of your buttons do something for this page. If several pages set the same button,\n" +
-        "the most specific wins: a job beats its role, a role beats Combat jobs, which beats All jobs,\n" +
-        "and kinds of duty (In Raids) beat other places, which beat Anywhere.";
+        "Make one of your buttons do something for this page. + If and + Else if make it do something\n" +
+        "different in some places; the first that's true wins. If several pages set the same button,\n" +
+        "a job beats its role, a role beats Combat jobs, which beats All jobs.";
 
-    public bool CanAddRule => config.Bindings.Count > 0;
+    public bool CanAddRule(string who) => config.Bindings.Any(b => !HasLine(b, who));
 
-    public void AddRule(string who)
-    {
-        var (job, group) = ParseWho(who);
-        var rule = new Rule { Job = job, Group = group, Created = DateTime.UtcNow.Ticks };
-        config.Bindings[0].Rules.Add(rule);
-        added = (rule.Uid, Environment.TickCount64, true);
-    }
+    public void AddRule(string who) =>
+        AddBranch(config.Bindings.First(b => !HasLine(b, who)), who, [], DateTime.UtcNow.Ticks);
 
-    public int OwnLines(string who) => config.Bindings.Sum(b => b.Rules.Count(r => WhoKey(r) == who));
+    public int OwnLines(string who) => config.Bindings.Count(b => HasLine(b, who));
 
     // Each copy goes on the same button as its original.
     public void CopyLines(string from, string to)
@@ -281,26 +269,91 @@ internal sealed class ButtonsTab
         var created = DateTime.UtcNow.Ticks;
         foreach (var binding in config.Bindings)
         {
-            var copies = binding.Rules.Where(r => WhoKey(r) == from).OrderBy(r => r.Created)
-                                .Select(r => r.CopyFor(job, group, created++)).ToList();
-            binding.Rules.AddRange(copies);
+            foreach (var rule in Branches(binding, from))
+                Insert(binding, rule.CopyFor(job, group, created));
+            created++;
         }
     }
 
-    private bool DrawRule(Binding binding, Rule rule, ref (Binding, Rule)? remove, ref (Binding, Binding, Rule)? move)
+    private static List<Rule> Branches(Binding binding, string who) => binding.Rules.Where(r => WhoKey(r) == who).ToList();
+
+    private static bool HasLine(Binding binding, string who) => binding.Rules.Any(r => WhoKey(r) == who);
+
+    private void AddBranch(Binding binding, string who, List<string> places, long created)
+    {
+        var (job, group) = ParseWho(who);
+        var rule = new Rule { Job = job, Group = group, Places = places, Created = created };
+        Insert(binding, rule);
+        added = (rule.Uid, Environment.TickCount64, true);
+    }
+
+    // A conditional branch goes before the page's Else, which would leave it unused.
+    private static void Insert(Binding binding, Rule rule)
+    {
+        var otherwise = rule.Places.Count == 0
+            ? -1
+            : binding.Rules.FindIndex(r => WhoKey(r) == WhoKey(rule) && r.Places.Count == 0);
+        binding.Rules.Insert(otherwise < 0 ? binding.Rules.Count : otherwise, rule);
+    }
+
+    private static void Swap(List<Rule> rules, Rule a, Rule b)
+    {
+        var (atA, atB) = (rules.IndexOf(a), rules.IndexOf(b));
+        (rules[atA], rules[atB]) = (b, a);
+    }
+
+    private static void MoveLine(Binding from, Binding to, List<Rule> branches)
+    {
+        from.Rules.RemoveAll(branches.Contains);
+        to.Rules.AddRange(branches);
+    }
+
+    // edit is applied once the page is drawn, as it changes the lists being drawn.
+    private bool DrawBranch(string who, Binding binding, List<Rule> branches, int index, ref Action? edit)
     {
         var changed = false;
+        var rule = branches[index];
+        var first = index == 0;
+        var conditional = rule.Places.Count > 0;
 
-        var target = binding.Uid;
-        var buttons = config.Bindings.Select(b => (b.Uid, ButtonLabel(b))).ToList();
-        if (widgets.Combo("##button", ref target, buttons, width: 120f) && target != binding.Uid)
-            move = (binding, config.Bindings.First(b => b.Uid == target), rule);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var buttonWidth = Widgets.ComboWidth(config.Bindings.Select(ButtonLabel), 120f);
+        var whereX = ImGui.GetCursorPosX() + buttonWidth + ImGui.CalcTextSize("If").X + spacing * 2;
+        if (first)
+        {
+            var target = binding;
+            var free = config.Bindings.Where(b => b == binding || !HasLine(b, who)).Select(b => (b, ButtonLabel(b))).ToList();
+            if (widgets.Combo("##button", ref target, free, width: buttonWidth / ImGuiHelpers.GlobalScale))
+                edit = () => MoveLine(binding, target, branches);
+            if (conditional)
+            {
+                ImGui.SameLine();
+                ImGui.TextUnformatted("If");
+            }
+        }
+        else
+        {
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(conditional ? "Else if" : "Else");
+        }
 
         // Where takes what's left of the line, so the X ends it in line with the steps' X below.
         ImGui.SameLine();
-        var tail = Widgets.ComboWidth(Modes.Select(m => m.Label), ModeWidth) + ImGui.GetFrameHeight() +
-                   ImGui.GetStyle().ItemSpacing.X * 2;
-        changed |= widgets.MultiCombo("##where", rule.Places, PlaceOptions(), "Anywhere", searchable: true, width: -tail);
+        ImGui.SetCursorPosX(whereX);
+        var raisable = conditional && !first;
+        var iconWidth = ImGui.GetFrameHeight() + spacing;
+        var tail = Widgets.ComboWidth(Modes.Select(m => m.Label), ModeWidth) + spacing + iconWidth * (raisable ? 2 : 1);
+        changed |= widgets.MultiCombo("##where", rule.Places, PlaceOptions(), first ? "Anywhere" : "Anywhere else",
+                                      searchable: true, width: -tail);
+
+        if (raisable)
+        {
+            ImGui.SameLine();
+            if (ImGui.ArrowButton("##up", ImGuiDir.Up))
+                edit = () => Swap(binding.Rules, branches[index - 1], rule);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Move up: the first one that's true wins.");
+        }
 
         ImGui.SameLine();
         var mode = rule.WheelHotkey != null ? Mode.Wheel : rule.ActsAsKey || recordingKey == rule ? Mode.Key : Mode.Steps;
@@ -324,11 +377,13 @@ internal sealed class ButtonsTab
 
         ImGui.SameLine();
         if (TablerIcons.Button(TablerIcon.X))
-            remove = (binding, rule);
+            edit = () => binding.Rules.Remove(rule);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("Remove");
 
         ImGui.Indent();
+        if (branches.Take(index).Any(r => r.Places.Count == 0))
+            ImGui.TextDisabled("Never used: one above it already applies anywhere.");
         if (mode == Mode.Wheel)
         {
             changed |= DrawWheelChoice(rule);
@@ -349,9 +404,33 @@ internal sealed class ButtonsTab
         {
             changed |= widgets.StepList(rule.Steps, ButtonLabel(binding), rule.Steps.Add);
         }
+        if (index == branches.Count - 1)
+        {
+            ImGui.SameLine();
+            DrawAddBranch(who, binding, branches, ref edit);
+        }
         ImGui.Unindent();
         ImGui.Spacing();
         return changed;
+    }
+
+    private void DrawAddBranch(string who, Binding binding, List<Rule> branches, ref Action? edit)
+    {
+        // Sharing the line's creation time keeps it in place when its first branch is removed.
+        var created = branches.Min(r => r.Created);
+        if (widgets.AddMenu(branches is [{ Places.Count: 0 }] ? "+ If" : "+ Else if", PlaceOptions(), out var place))
+            edit = () => AddBranch(binding, who, [place], created);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Make this button do something different in some places.");
+
+        if (branches.Any(r => r.Places.Count == 0))
+            return;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("+ Else"))
+            edit = () => AddBranch(binding, who, [], created);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("What it does everywhere else. Without one, the next page that sets this button decides\n" +
+                             "(its role, Combat jobs, then All jobs), or the game gets it as usual.");
     }
 
     private enum Mode
@@ -494,6 +573,7 @@ internal sealed class ButtonsTab
         var options = new List<(string, string)>
         {
             ("o", "Outside duties"), ("d", "In any duty"), ("c", "In combat"), ("p", "In a party"),
+            ("f", "Flying not unlocked"),
         };
         options.AddRange(duties.Kinds().Select(k => ($"t:{k.Id}", $"In {k.Name}")));
         return options;

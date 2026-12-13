@@ -30,6 +30,9 @@ public sealed class Plugin : IDalamudPlugin
     private static ICondition Condition { get; set; } = null!;
 
     [PluginService]
+    private static IUnlockState UnlockState { get; set; } = null!;
+
+    [PluginService]
     private static IPartyList PartyList { get; set; } = null!;
 
     [PluginService]
@@ -85,13 +88,14 @@ public sealed class Plugin : IDalamudPlugin
 
         var groups = new JobGroups(Data);
         var duties = new Duties(ClientState, Data);
+        var flight = new Flight(ClientState, Data, UnlockState);
         var catalog = new ShortcutCatalog(Data, CommandManager, Buddies);
         icons = new IconCache(Data, Textures);
         runner = new MacroRunner(Framework, Condition, catalog);
         watcher = new ProfileWatcher(Framework, PlayerState, config, groups, runner, catalog);
         roulette = new MountRoulette(Interop, Condition, Log, watcher.JobMount);
         var flickWheel = new FlickWheelLink(PluginInterface);
-        bindings = new BindingWatcher(Framework, Gamepad, KeyState, PlayerState, Condition, PartyList, config, groups, duties, runner, flickWheel);
+        bindings = new BindingWatcher(Framework, Gamepad, KeyState, PlayerState, Condition, PartyList, config, groups, duties, flight, runner, flickWheel);
         blocker = new PadBlocker(Interop, config, bindings, Log);
 
         var widgets = new Widgets(catalog, new ShortcutPicker(catalog, icons), new CollectionPicker(catalog, icons, Data), icons);
