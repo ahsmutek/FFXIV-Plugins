@@ -10,12 +10,14 @@ internal sealed record Zone(uint Id, string Name, uint Expansion);
 
 internal sealed class Zones
 {
+    private readonly IUnlockState unlocks;
     private readonly ExcelSheet<TerritoryType> territories;
     private readonly Dictionary<uint, string> expansionNames;
     private readonly HashSet<uint> flightZoneIds;
 
-    public Zones(IDataManager data)
+    public Zones(IDataManager data, IUnlockState unlocks)
     {
+        this.unlocks = unlocks;
         territories = data.GetExcelSheet<TerritoryType>();
         Expansions = data.GetExcelSheet<ExVersion>()
                          .Select(row => (row.RowId, Name: row.Name.ExtractText()))
@@ -37,6 +39,10 @@ internal sealed class Zones
     public IReadOnlyList<Zone> FlightZones { get; }
 
     public bool IsFlightZone(uint territory) => flightZoneIds.Contains(territory);
+
+    public bool FlyingUnlocked(uint territory) =>
+        territories.GetRowOrDefault(territory)?.AetherCurrentCompFlgSet.ValueNullable is { } currents &&
+        unlocks.IsAetherCurrentCompFlgSetUnlocked(currents);
 
     public Zone? Get(uint territory) =>
         territories.GetRowOrDefault(territory) is { } row ? ToZone(row) : null;

@@ -45,6 +45,9 @@ public sealed class Plugin : IDalamudPlugin
     private static IPlayerState PlayerState { get; set; } = null!;
 
     [PluginService]
+    private static IUnlockState UnlockState { get; set; } = null!;
+
+    [PluginService]
     private static IFramework Framework { get; set; } = null!;
 
     [PluginService]
@@ -72,7 +75,7 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        var zones = new Zones(Data);
+        var zones = new Zones(Data, UnlockState);
         grounding = new Grounding(config, Save, zones, ClientState, Condition, PlayerState, Framework);
         flightLock = new FlightLock(Interop, Framework, Condition, Log, grounding);
 

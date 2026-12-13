@@ -48,7 +48,7 @@ internal sealed class Grounding : IDisposable
         this.framework = framework;
         clientState.TerritoryChanged += OnTerritoryChanged;
         condition.ConditionChange += OnConditionChange;
-        // World visits and Data Center travel can finish loading after the zone change, so the world is watched.
+        // World visits, Data Center travel and unlocks can finish loading after the zone change, so they're watched.
         framework.Update += OnUpdate;
         Refresh(Notice.None);
     }
@@ -66,8 +66,7 @@ internal sealed class Grounding : IDisposable
 
     public FlightState ShownState => State == FlightState.Allowed && !FlyingPossibleHere ? FlightState.Grounded : State;
 
-    // Outside field zones the game only allows flying in a few places, such as the Diadem, which need a zone setting.
-    public bool FlyingPossibleHere => zones.IsFlightZone(Territory) || config.Zones.GetValueOrDefault(Territory);
+    public bool FlyingPossibleHere { get; private set; }
 
     public bool AwayFromHome { get; private set; }
 
@@ -116,6 +115,7 @@ internal sealed class Grounding : IDisposable
     public void Refresh(Notice notice)
     {
         AwayFromHome = IsAwayFromHome();
+        FlyingPossibleHere = IsFlyingPossible();
         State = Off ? FlightState.Allowed
                 : Temporary != null ? FlightState.Temporary
                 : RuleFor(Territory).FlyingAllowed ? FlightState.Allowed
@@ -127,7 +127,7 @@ internal sealed class Grounding : IDisposable
     {
         var zone = zones.Get(Territory)?.Name is { Length: > 0 } name ? name : "This zone";
         if (State != FlightState.Temporary && !FlyingPossibleHere)
-            return $"{zone}: no flying here.";
+            return zones.IsFlightZone(Territory) ? $"{zone}: flying not unlocked yet." : $"{zone}: no flying here.";
         if (!config.Enabled)
             return "Grounded is off: flying works as usual.";
         if (AwayFromHome)
@@ -156,17 +156,21 @@ internal sealed class Grounding : IDisposable
     {
         if (Temporary == TemporaryDuration.NextZone)
             Temporary = null;
-        // Towns and duties have no flying to speak of, so only field zones announce the change.
-        Refresh(zones.IsFlightZone(territory) ? Notice.IfChanged : Notice.None);
+        // Where there's no flying to speak of, such as towns and duties, the change isn't announced.
+        Refresh(zones.FlyingUnlocked(territory) ? Notice.IfChanged : Notice.None);
     }
 
     private bool IsAwayFromHome() =>
         config.OffAwayFromHome && playerState.IsLoaded &&
         playerState.CurrentWorld.RowId != playerState.HomeWorld.RowId;
 
+    // Outside field zones the game only allows flying in a few places, such as the Diadem, which need a zone setting.
+    private bool IsFlyingPossible() =>
+        zones.IsFlightZone(Territory) ? zones.FlyingUnlocked(Territory) : config.Zones.GetValueOrDefault(Territory);
+
     private void OnUpdate(IFramework _)
     {
-        if (IsAwayFromHome() != AwayFromHome)
+        if (IsAwayFromHome() != AwayFromHome || IsFlyingPossible() != FlyingPossibleHere)
             Refresh(Notice.IfChanged);
     }
 
