@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Ipc.Exceptions;
 using Dalamud.Plugin.Services;
-using IconAtlasClient;
 using Shortcuts;
 
 namespace FlickWheel;
@@ -18,26 +16,21 @@ internal readonly record struct PluginGlyph(char Glyph, uint Color);
 internal sealed class PluginIcons : IDisposable
 {
     private readonly IDalamudPluginInterface pluginInterface;
-    private readonly ICommandManager commands;
+    private readonly PluginIconFiles files;
     private readonly Dictionary<string, ICallGateSubscriber<(uint Glyph, uint Color)>> subscribers = new();
-    private readonly Dictionary<string, string?> owners = new();
-    private readonly Dictionary<string, string?> files = new();
-    // Set by an event that can come from Dalamud's loading thread; the caches are cleared on ours.
-    private volatile bool stale;
 
     public PluginIcons(IDalamudPluginInterface pluginInterface, ICommandManager commands)
     {
         this.pluginInterface = pluginInterface;
-        this.commands = commands;
-        pluginInterface.ActivePluginsChanged += OnPluginsChanged;
+        files = new PluginIconFiles(pluginInterface, commands);
     }
 
-    public void Dispose() => pluginInterface.ActivePluginsChanged -= OnPluginsChanged;
+    public void Dispose() => files.Dispose();
 
     public PluginGlyph? Of(ShortcutEntry entry)
     {
         if (entry.Kind != ShortcutKind.Command || entry.IconId != 0 || entry.IconPlugin != null ||
-            CommandName(entry.Command) is not { } name)
+            PluginIconFiles.CommandName(entry.Command) is not { } name)
             return null;
 
         if (!subscribers.TryGetValue(name, out var subscriber))
@@ -64,43 +57,10 @@ internal sealed class PluginIcons : IDisposable
             return null;
         if (entry.IconPlugin != null)
             return entry.IconPlugin;
-        return entry.Kind == ShortcutKind.Command && CommandName(entry.Command) is { } name ? OwnerOf(name) : null;
+        return entry.Kind == ShortcutKind.Command ? files.OwnerOf(entry.Command) : null;
     }
 
     public string? FileOf(ShortcutEntry entry) => PluginOf(entry) is { } plugin ? FileOfPlugin(plugin) : null;
 
-    public string? FileOfPlugin(string internalName)
-    {
-        ClearIfStale();
-        if (!files.TryGetValue(internalName, out var file))
-            files[internalName] = file = pluginInterface.InstalledPlugins
-                                                        .Where(p => p.InternalName == internalName)
-                                                        .Select(PluginIconFile.Of)
-                                                        .FirstOrDefault(path => path != null);
-        return file;
-    }
-
-    private string? OwnerOf(string command)
-    {
-        ClearIfStale();
-        if (!commands.Commands.TryGetValue(command, out var info))
-            return null;
-        if (!owners.TryGetValue(command, out var owner))
-            owners[command] = owner = pluginInterface.GetPlugin(info.Handler.Method.Module.Assembly)?.InternalName;
-        return owner;
-    }
-
-    private void OnPluginsChanged(IActivePluginsChangedEventArgs args) => stale = true;
-
-    private void ClearIfStale()
-    {
-        if (!stale)
-            return;
-        stale = false;
-        owners.Clear();
-        files.Clear();
-    }
-
-    private static string? CommandName(string? command) =>
-        command?.Trim().Split(' ', 2)[0].ToLowerInvariant() is { Length: > 1 } name && name[0] == '/' ? name : null;
+    public string? FileOfPlugin(string internalName) => files.Of(internalName);
 }

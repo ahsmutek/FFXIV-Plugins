@@ -9,7 +9,8 @@ using Shortcuts;
 
 namespace JobProfiles;
 
-internal sealed class Widgets(ShortcutCatalog catalog, ShortcutPicker picker, CollectionPicker collectionPicker, IconCache icons)
+internal sealed class Widgets(ShortcutCatalog catalog, ShortcutPicker picker, CollectionPicker collectionPicker, IconCache icons,
+                              PluginIconFiles pluginIcons)
 {
     private string search = string.Empty;
     private (string Name, Action<Step> Add)? pendingAdd;
@@ -28,6 +29,8 @@ internal sealed class Widgets(ShortcutCatalog catalog, ShortcutPicker picker, Co
             var info = catalog.Describe(step);
             if (info is { IconId: > 0 } shown)
                 icons.Get(shown.IconId, shown.KeyOutIcon).Image(size);
+            else if (step.Kind is ShortcutKind.Command or ShortcutKind.Text && pluginIcons.OfCommand(step.Command) is { } file)
+                icons.FromFile(file).Image(size);
             else
                 ImGui.Dummy(size);
             ImGui.SameLine();

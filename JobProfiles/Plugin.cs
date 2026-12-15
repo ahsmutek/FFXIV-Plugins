@@ -69,6 +69,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windows = new("JobProfiles");
     private readonly ConfigWindow configWindow;
     private readonly IconCache icons;
+    private readonly PluginIconFiles pluginIcons;
     private readonly MacroRunner runner;
     private readonly ProfileWatcher watcher;
     private readonly MountRoulette roulette;
@@ -91,6 +92,7 @@ public sealed class Plugin : IDalamudPlugin
         var flight = new Flight(ClientState, Data, UnlockState);
         var catalog = new ShortcutCatalog(Data, CommandManager, Buddies);
         icons = new IconCache(Data, Textures);
+        pluginIcons = new PluginIconFiles(PluginInterface, CommandManager);
         runner = new MacroRunner(Framework, Condition, catalog);
         watcher = new ProfileWatcher(Framework, PlayerState, config, groups, runner, catalog);
         roulette = new MountRoulette(Interop, Condition, Log, watcher.JobMount);
@@ -98,7 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         bindings = new BindingWatcher(Framework, Gamepad, KeyState, PlayerState, Condition, PartyList, config, groups, duties, flight, runner, flickWheel);
         blocker = new PadBlocker(Interop, config, bindings, Log);
 
-        var widgets = new Widgets(catalog, new ShortcutPicker(catalog, icons), new CollectionPicker(catalog, icons, Data), icons);
+        var widgets = new Widgets(catalog, new ShortcutPicker(catalog, icons), new CollectionPicker(catalog, icons, Data), icons, pluginIcons);
         buttonsTab = new ButtonsTab(config, duties, bindings, widgets, flickWheel, KeyState);
         configWindow = new ConfigWindow(config, Save, groups, PlayerState, Textures, watcher.ApplyNow, widgets, buttonsTab);
         windows.AddWindow(configWindow);
@@ -151,6 +153,7 @@ public sealed class Plugin : IDalamudPlugin
         roulette.Dispose();
         watcher.Dispose();
         runner.Dispose();
+        pluginIcons.Dispose();
         icons.Dispose();
     }
 }

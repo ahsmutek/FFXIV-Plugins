@@ -42,6 +42,7 @@ internal sealed class ShortcutCatalog
     private readonly IBuddyList buddies;
     private readonly ChatLogToggle? chatLog;
     private readonly HashSet<uint> menuIcons;
+    private readonly Dictionary<uint, (uint Icon, long Until)> macroIcons = new();
 
     public ShortcutCatalog(IDataManager data, ICommandManager commands, IBuddyList buddies, ChatLogToggle? chatLog = null)
     {
@@ -342,7 +343,7 @@ internal sealed class ShortcutCatalog
             var macro = MacroOf(id);
             if (macro == null || !macro->IsNotEmpty())
                 continue;
-            choices.Add(new ShortcutChoice(ShortcutKind.Macro, id, MacroName(macro, id), macro->IconId,
+            choices.Add(new ShortcutChoice(ShortcutKind.Macro, id, MacroName(macro, id), MacroIcon(macro, id),
                                            id < MacroSlots ? "Individual" : "Shared"));
         }
         return choices;
@@ -392,10 +393,34 @@ internal sealed class ShortcutCatalog
         return module == null || id >= MacroSlots * 2 ? null : module->GetMacro(id / MacroSlots, id % MacroSlots);
     }
 
-    private static unsafe (string, uint) DescribeMacro(uint id)
+    private unsafe (string, uint) DescribeMacro(uint id)
     {
         var macro = MacroOf(id);
-        return macro != null && macro->IsNotEmpty() ? (MacroName(macro, id), macro->IconId) : (MacroName(null, id), 0u);
+        return macro != null && macro->IsNotEmpty() ? (MacroName(macro, id), MacroIcon(macro, id)) : (MacroName(null, id), 0u);
+    }
+
+    private const long MacroIconRefreshMs = 1000;
+
+    // A /micon line sets the icon hotbars show; resolving it looks its name up, so it isn't redone every frame.
+    private unsafe uint MacroIcon(RaptureMacroModule.Macro* macro, uint id)
+    {
+        var now = Environment.TickCount64;
+        if (macroIcons.TryGetValue(id, out var cached) && now < cached.Until)
+            return cached.Icon;
+
+        var icon = macro->IconId;
+        var module = RaptureMacroModule.Instance();
+        var ui = UIModule.Instance();
+        var hotbars = RaptureHotbarModule.Instance();
+        RaptureHotbarModule.HotbarSlotType type;
+        uint row, item;
+        if (module != null && ui != null && hotbars != null &&
+            module->TryResolveMacroIcon(ui, &type, &row, (int)(id / MacroSlots), id % MacroSlots, &item) &&
+            hotbars->ScratchSlot.GetIconIdForSlot(type, row) is > 0 and var resolved)
+            icon = (uint)resolved;
+
+        macroIcons[id] = (icon, now + MacroIconRefreshMs);
+        return icon;
     }
 
     private static unsafe string MacroName(RaptureMacroModule.Macro* macro, uint id)
