@@ -3,6 +3,7 @@ using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
@@ -24,7 +25,7 @@ internal sealed unsafe class ItemTooltip : IDisposable
     // The UIColor row nearest this, as the game colours text by row.
     private const uint Blue = 0x66B3FF;
 
-    private delegate void* GenerateDelegate(AtkUnitBase* addon, NumberArrayData* numbers, StringArrayData* strings);
+    private delegate void GenerateDelegate(AddonItemDetail* addon, NumberArrayData* numbers, StringArrayData* strings);
 
     private readonly IGameGui gameGui;
     private readonly IPluginLog log;
@@ -53,7 +54,7 @@ internal sealed unsafe class ItemTooltip : IDisposable
 
     public void Dispose() => hook?.Dispose();
 
-    private void* Generate(AtkUnitBase* addon, NumberArrayData* numbers, StringArrayData* strings)
+    private void Generate(AddonItemDetail* addon, NumberArrayData* numbers, StringArrayData* strings)
     {
         try
         {
@@ -63,7 +64,7 @@ internal sealed unsafe class ItemTooltip : IDisposable
         {
             log.Error(e, "Couldn't add to the item tooltip.");
         }
-        return hook!.Original(addon, numbers, strings);
+        hook!.Original(addon, numbers, strings);
     }
 
     private void AddLine(StringArrayData* strings)
