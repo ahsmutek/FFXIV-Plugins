@@ -33,8 +33,8 @@ if there are several) and then commences. Turn off Job Auto Switcher if you use 
 ## Fish Highlight
 
 Tints fish you caught on ocean fishing routes in yellow in your bags, saddlebag and retainer, so you can see what to
-sell. **All fish** marks every fish instead. Bait and fish that can desynthesise into a minion (Ninja Betta) are
-never marked (colour in settings).
+sell. **All fish** marks every fish instead. Bait, fish a quest in your journal asks for, and fish that can
+desynthesise into a minion (Ninja Betta) are never marked (colour in settings).
 
 ## How it works
 
@@ -57,6 +57,8 @@ seconds). If you have no gear set for the job, the click goes through and the ga
 Fish Highlight takes ocean fishing fish from the fishing spots of the game's ocean fishing routes, keeping only
 Seafood items (a minion can be fished up there too). **All fish** marks anything in the Seafood category. The game
 data doesn't list desynthesis results, so the minion fish are a fixed list taken from Teamcraft's desynthesis data.
+A quest's fish come from its script (`RITEM` to hand in, `QST_GATHERING_ITEM` to gather) and its
+`QuestClassJobSupply` row, and count while the quest is in `QuestManager`'s accepted quests.
 
 ## Build
 
