@@ -72,7 +72,7 @@ internal sealed unsafe class ItemTooltip : IDisposable
         var agent = AgentItemDetail.Instance();
         var itemId = (uint)((agent != null && agent->ItemId != 0 ? agent->ItemId : gameGui.HoveredItem) % ItemIdModifier);
         if (strings == null || strings->Size <= Description ||
-            config.Items.Find(i => i.ItemId == itemId) is not { } kept)
+            config.Items.Find(i => i.ItemId == itemId) is not { ShowingIngredients: false } kept)
         {
             return;
         }

@@ -35,7 +35,7 @@ internal sealed class SlotHighlight
 
     private Vector4? Wanted(uint itemId)
     {
-        if (config.Items.Find(i => i.ItemId == itemId) is not { Done: false } kept)
+        if (config.Items.Find(i => i.ItemId == itemId) is not { Done: false, ShowingIngredients: false } kept)
             return null;
         var stored = stock.Stored(itemId);
         var stillShort = kept.Needed - Stock.Have(itemId) - stored.Retainers - stored.Saddlebag;

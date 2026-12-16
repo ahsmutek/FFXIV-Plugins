@@ -34,6 +34,8 @@ internal sealed class ChecklistWindow : Window
     private readonly IGamepadState gamepad;
     private readonly Action openSettings;
     private readonly Action<KeptItem> replaceWithIngredients;
+    private readonly Action<uint> showAsItself;
+    private readonly Func<KeptItem, (uint Facet, uint ItemId)?> deliveryOf;
 
     private bool leaveGamepadMode;
     private Vector2 windowMin;
@@ -49,15 +51,20 @@ internal sealed class ChecklistWindow : Window
 
     private (KeptItem, KeptItem)? swap;
     private KeptItem? replace;
+    private uint? showItself;
     private bool reordering;
     private List<Source> sourcePriority = [.. Sources.Order];
 
     private sealed record Section(string Id, string Label, Vector4? Color, List<KeptItem> Items, bool DefaultOpen = true,
-                                  bool Movable = false);
+                                  bool Movable = false, List<Part>? Parts = null);
+
+    // A subheading within a section; one without a label is drawn without one.
+    private sealed record Part(string Id, string Label, List<KeptItem> Items);
 
     public ChecklistWindow(Configuration config, Action save, ItemActions actions, Sources sources, Stock stock,
                            IDataManager data, ITextureProvider textures, NativeTooltip tooltip, IGamepadState gamepad,
-                           Action openSettings, Action<KeptItem> replaceWithIngredients)
+                           Action openSettings, Action<KeptItem> replaceWithIngredients, Action<uint> showAsItself,
+                           Func<KeptItem, (uint Facet, uint ItemId)?> deliveryOf)
         : base("Keep in Mind###KeepInMind")
     {
         this.gamepad = gamepad;
@@ -71,6 +78,8 @@ internal sealed class ChecklistWindow : Window
         this.tooltip = tooltip;
         this.openSettings = openSettings;
         this.replaceWithIngredients = replaceWithIngredients;
+        this.showAsItself = showAsItself;
+        this.deliveryOf = deliveryOf;
         // B hands the controller back to the game instead of closing the list.
         RespectCloseHotkey = false;
         Size = new Vector2(300, 320);
@@ -104,6 +113,13 @@ internal sealed class ChecklistWindow : Window
             gamepad.EnableGamepadNav = false;
             ImGui.ClearWindowFocus();
             leaveGamepadMode = false;
+        }
+
+        if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows | ImGuiFocusedFlags.NoPopupHierarchy) &&
+            ImGui.IsKeyPressed(ImGuiKey.GamepadFaceUp, false))
+        {
+            config.EditMode = !config.EditMode;
+            save();
         }
 
         windowMin = ImGui.GetWindowPos();
@@ -156,7 +172,10 @@ internal sealed class ChecklistWindow : Window
                     continue;
             }
 
-            DrawRows(section.Items, ref remove);
+            if (section.Parts is { } parts)
+                DrawParts(parts, ref remove);
+            else
+                DrawRows(section.Items, ref remove);
         }
 
         if (remove != null)
@@ -175,6 +194,42 @@ internal sealed class ChecklistWindow : Window
         {
             replaceWithIngredients(replace);
             replace = null;
+        }
+        if (showItself is { } itemId)
+        {
+            showAsItself(itemId);
+            showItself = null;
+        }
+    }
+
+    // One per delivery, in facet order; rows listed for none come first, without a subheading.
+    private List<Part> DeliveryParts(List<KeptItem> items) =>
+    [
+        .. items.GroupBy(deliveryOf)
+                .OrderBy(d => d.Key is { } delivery ? (int)delivery.Facet : -1)
+                .Select(d => d.Key is { } delivery
+                                 ? new Part($"delivery{delivery.Facet}",
+                                            $"{Deliveries.FacetName(delivery.Facet)} · {ItemName(delivery.ItemId)}",
+                                            Sorted(d))
+                                 : new Part("other", "", Sorted(d))),
+    ];
+
+    private void DrawParts(List<Part> parts, ref KeptItem? remove)
+    {
+        foreach (var part in parts)
+        {
+            if (part.Label.Length == 0)
+            {
+                DrawRows(part.Items, ref remove);
+                continue;
+            }
+            if (scrollToHighlight && part.Items.Any(i => i.ItemId == highlighted))
+                ImGui.SetNextItemOpen(true);
+            var done = part.Items.Count(i => i.Done);
+            if (!ImGui.TreeNodeEx($"{part.Label} ({done}/{part.Items.Count})###{part.Id}", ImGuiTreeNodeFlags.DefaultOpen))
+                continue;
+            DrawRows(part.Items, ref remove);
+            ImGui.TreePop();
         }
     }
 
@@ -253,7 +308,8 @@ internal sealed class ChecklistWindow : Window
 
     private List<Section> Sections()
     {
-        var shown = config.Completed == CompletedMode.InPlace ? config.Items : config.Items.Where(i => !i.Done).ToList();
+        var listed = config.Items.Where(i => !i.ShowingIngredients).ToList();
+        var shown = config.Completed == CompletedMode.InPlace ? listed : listed.Where(i => !i.Done).ToList();
         var sections = new List<Section>();
 
         if (config.Grouping == Grouping.None)
@@ -272,9 +328,12 @@ internal sealed class ChecklistWindow : Window
             var order = GroupOrder.Of(config);
             var groups = new List<(int At, Section Section)>();
             foreach (var group in config.Groups)
+            {
+                var items = shown.Where(i => i.GroupId == group.Id).ToList();
                 groups.Add((order.IndexOf(GroupOrder.Id(group)),
-                            new Section(GroupOrder.Id(group), group.Name, group.Color,
-                                        Sorted(shown.Where(i => i.GroupId == group.Id)), Movable: true)));
+                            new Section(GroupOrder.Id(group), group.Name, group.Color, Sorted(items), Movable: true,
+                                        Parts: group.Id == config.DeliveryGroupId ? DeliveryParts(items) : null)));
+            }
 
             var automatic = shown.Where(i => GroupOf(i) == null).ToList();
             foreach (var source in Sources.Order.Append(Source.None).Where(s => !Sources.IsGathering(s)))
@@ -298,7 +357,7 @@ internal sealed class ChecklistWindow : Window
         }
 
         if (config.Completed == CompletedMode.Section)
-            sections.Add(new Section("completed", "Completed", null, Sorted(config.Items.Where(i => i.Done)), false));
+            sections.Add(new Section("completed", "Completed", null, Sorted(listed.Where(i => i.Done)), false));
 
         sections.RemoveAll(s => s.Items.Count == 0);
         return sections;
@@ -372,22 +431,26 @@ internal sealed class ChecklistWindow : Window
         var inStorage = stored.Retainers > 0 || stored.Saddlebag > 0;
         var stillShort = kept.Needed - Stock.Have(kept.ItemId) - stored.Retainers - stored.Saddlebag;
         Vector4? storageColor = !inStorage ? null : stillShort <= 0 ? config.StorageEnoughColor : config.StorageColor;
+        var editing = config.EditMode;
+        var label = editing ? name : $"{name} ({Stock.Have(kept.ItemId)}/{kept.Needed})";
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        var countWidth = ImGui.CalcTextSize(AmountWidthSample).X + ImGui.GetStyle().FramePadding.X * 2 +
-                         (ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X) * 2;
-        var removeWidth = ImGui.GetFrameHeight();
+        var controlsWidth = editing
+                                ? ImGui.CalcTextSize(AmountWidthSample).X + ImGui.GetStyle().FramePadding.X * 2 +
+                                  (ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X) * 2 +
+                                  ImGui.GetFrameHeight() + spacing * 2
+                                : 0;
         var storageWidth = inStorage ? TablerIcons.Width + spacing : 0;
         var gatherer = Sources.Primary(actions.SourcesOf(kept.ItemId), sourcePriority.Where(Sources.IsGathering));
         var gathererWidth = gatherer != Source.None ? ImGui.GetFontSize() + spacing : 0;
-        var nameWidth = Math.Max(1f, ImGui.GetContentRegionAvail().X - countWidth - removeWidth - storageWidth -
-                                     gathererWidth - spacing * 2);
+        var nameWidth = Math.Max(1f, ImGui.GetContentRegionAvail().X - controlsWidth - storageWidth - gathererWidth);
         ImGui.AlignTextToFramePadding();
         var color = kept.Done ? ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled] : NameColor(kept);
         using (ImRaii.PushColor(ImGuiCol.Text, color ?? default, color.HasValue))
         {
+            // A fixed ID, so a changing count doesn't drop the drag or the controller's place.
             // X also reaches ImGui as Enter, which presses the row; it's for the menu.
-            if (ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(nameWidth, 0)) && !reordering &&
-                !ImGui.IsKeyDown(ImGuiKey.GamepadFaceLeft) && actions.OpenLog(kept.ItemId))
+            if (ImGui.Selectable($"{label}###name", false, ImGuiSelectableFlags.None, new Vector2(nameWidth, 0)) &&
+                !reordering && !ImGui.IsKeyDown(ImGuiKey.GamepadFaceLeft) && actions.OpenLog(kept.ItemId))
             {
                 leaveGamepadMode = gamepad.EnableGamepadNav || PadNav.Navigating;
             }
@@ -411,7 +474,7 @@ internal sealed class ChecklistWindow : Window
             ImGui.OpenPopup(ItemMenu);
         }
         if (kept.Done)
-            StrikeThrough(name);
+            StrikeThrough(label);
 
         if (gatherer != Source.None)
         {
@@ -425,14 +488,17 @@ internal sealed class ChecklistWindow : Window
             DrawStorageIcon(kept.ItemId, stored, stillShort, storageColor!.Value);
         }
 
-        ImGui.SameLine();
-        DrawNeeded(kept);
+        if (editing)
+        {
+            ImGui.SameLine();
+            DrawNeeded(kept);
 
-        ImGui.SameLine();
-        if (TablerIcons.Button(TablerIcon.X))
-            removed = true;
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Remove from the list");
+            ImGui.SameLine();
+            if (TablerIcons.Button(TablerIcon.X))
+                removed = true;
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Remove from the list");
+        }
 
         if (BeginMenuBeside(ItemMenu, top))
         {
@@ -523,7 +589,12 @@ internal sealed class ChecklistWindow : Window
             ImGui.TextDisabled("Not sold by vendors.");
         }
         if (sources.CraftOf(kept.ItemId) is { } craft)
-            DrawReplaceWithIngredients(kept, craft);
+            DrawReplaceWithIngredients(kept, name, craft);
+        foreach (var parent in kept.Ingredient ? kept.For ?? [] : [])
+        {
+            if (ImGui.Selectable($"Show {ItemName(parent)} instead##{parent}"))
+                showItself = parent;
+        }
 
         ImGui.Separator();
         DrawColorMenu(kept);
@@ -546,11 +617,11 @@ internal sealed class ChecklistWindow : Window
         return ImGui.Selectable("Remove from the list");
     }
 
-    private void DrawReplaceWithIngredients(KeptItem kept, Craft craft)
+    private void DrawReplaceWithIngredients(KeptItem kept, string name, Craft craft)
     {
         var crafts = craft.CraftsFor(kept.Needed - Stock.Have(kept.ItemId));
         if (ImGui.Selectable("Replace with ingredients", false,
-                             crafts > 0 || kept.Delivery ? ImGuiSelectableFlags.None : ImGuiSelectableFlags.Disabled))
+                             crafts > 0 || kept.Ingredient ? ImGuiSelectableFlags.None : ImGuiSelectableFlags.Disabled))
         {
             replace = kept;
         }
@@ -575,8 +646,7 @@ internal sealed class ChecklistWindow : Window
                 ImGui.TextUnformatted($"{crafts * perCraft} {ItemName(itemId)} (have {Stock.Have(itemId)})");
             }
         }
-        if (kept.Delivery)
-            ImGui.TextDisabled("Crystarium Deliveries will keep showing it this way.");
+        ImGui.TextDisabled($"{name} comes back to craft once your bags hold all of these.");
     }
 
     private void DrawColorMenu(KeptItem kept)

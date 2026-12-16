@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Configuration;
+using Newtonsoft.Json;
 
 namespace KeepInMind;
 
@@ -21,6 +22,8 @@ public sealed class Configuration : IPluginConfiguration
 
     public CompletedMode Completed { get; set; } = CompletedMode.InPlace;
 
+    public bool EditMode { get; set; } = true;
+
     public Vector4 StorageColor { get; set; } = Sources.DefaultStorageColor;
 
     public Vector4 StorageEnoughColor { get; set; } = Sources.DefaultStorageEnoughColor;
@@ -36,7 +39,9 @@ public sealed class Configuration : IPluginConfiguration
 
     public Dictionary<ulong, List<DeliveryStep>> Deliveries { get; set; } = [];
 
-    public HashSet<uint> ExpandedDeliveryItems { get; set; } = [];
+    // Ingredients you replaced with their own ingredients; saved under its first name, from when only deliveries had it.
+    [JsonProperty("ExpandedDeliveryItems")]
+    public HashSet<uint> ExpandedItems { get; set; } = [];
 }
 
 public sealed class DeliveryStep
@@ -68,6 +73,21 @@ public sealed class KeptItem
     public Guid? GroupId { get; set; }
 
     public bool Delivery { get; set; }
+
+    // Shown as its ingredients until your bags hold them all, then as itself to craft.
+    public bool AsIngredients { get; set; }
+
+    // Hidden for now, while its ingredients are listed instead.
+    public bool ShowingIngredients { get; set; }
+
+    // Listed for an item shown as its ingredients, and kept in step with it.
+    public bool Ingredient { get; set; }
+
+    // The items an ingredient row is listed for.
+    public uint[]? For { get; set; }
+
+    // The rows an ingredient row is ultimately listed for, through ingredients of ingredients.
+    public uint[]? Roots { get; set; }
 }
 
 public sealed class CustomGroup

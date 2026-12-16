@@ -74,6 +74,16 @@ internal sealed class SettingsWindow : Window
             config.Completed = completed;
             save();
         }
+        var editMode = config.EditMode;
+        if (ImGui.Checkbox("Edit mode", ref editMode))
+        {
+            config.EditMode = editMode;
+            save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("On: change amounts and remove items on each row.\n" +
+                             "Off: names only, with what your bags hold of what you need, e.g. (5/12).\n" +
+                             "Y switches it in the list with a controller.");
         var deliveries = config.CrystariumDeliveries;
         if (ImGui.Checkbox("Crystarium Deliveries", ref deliveries))
         {

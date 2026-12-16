@@ -15,16 +15,20 @@ A checklist of ingredients to gather or buy by hand while you craft.
 - Right-click an item for **Vendor location**, via
   [Item Vendor Location](https://github.com/electr0sheep/ItemVendorLocation), and to give it its
   own **Colour** or move it to a **Group** of your own.
-- A crafted item's menu has **Replace with ingredients**: it swaps the item for what its recipe takes
-  to make the amount your bags are still short of. Crystals are left out when the jobs' recipes use
-  different ones.
+- A crafted item's menu has **Replace with ingredients**: the item makes way for what its recipe takes
+  to make the amount your bags are still short of, and comes back to craft once your bags hold all of
+  that. Crystals are left out when the jobs' recipes use different ones. An ingredient's menu has
+  **Show [item] instead** to undo it.
+- Turn **Edit mode** off, in the settings or with **Y**, to show just each item with what your bags
+  hold of what it needs, e.g. `Zelkova Log (5/12)`, without the amount and remove buttons.
 - **Clear completed** removes ticked items; **Clear all** empties the list.
-- Turn on **Crystarium Deliveries** in the settings to list, in their own group, what each Crystalline
-  Mean facet still asks for in its current step: gathered and fished requests as they are, crafted ones
-  as their ingredients, less what you've already crafted. Replacing one of these with its ingredients is
-  remembered for later steps. Open a facet's delivery window once to teach it your step; it's remembered
-  per character, counts down as you deliver, and moves to the next step.
-- With a controller: **A** opens an item's log, **X** its menu (or a group header's), **B** goes back to the game and leaves the list open.
+- Turn on **Crystarium Deliveries** in the settings to list, in their own group with a subheading per
+  delivery, what each Crystalline Mean facet still asks for in its current step: gathered and fished
+  requests as they are, crafted ones as their ingredients until you have them all, then as the item to
+  craft. Replacing one of these ingredients with its own is remembered for later steps. Open a facet's
+  delivery window once to teach it your step; it's remembered per character, counts down as you deliver,
+  and moves to the next step.
+- With a controller: **A** opens an item's log, **X** its menu (or a group header's), **Y** turns edit mode on or off, **B** goes back to the game and leaves the list open.
 - `/keepinmind` shows the list or brings it back from the game; run it while you're using the list to hide it. The cog opens the settings.
 
 Nothing is crafted, gathered or bought for you, and recipes aren't expanded into

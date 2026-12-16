@@ -19,35 +19,31 @@ internal sealed unsafe class Deliveries : IDisposable
     // The game opens the window with six slots less those already delivered, so every step is six deliveries.
     private const int DeliveriesPerStep = 6;
 
-    // Stops a recipe loop from expanding forever.
-    private const int MaxDepth = 8;
-
-    private static readonly TimeSpan CheckCraftedEvery = TimeSpan.FromSeconds(0.5);
+    // By HugeCraftworksNpc row; the sheet only names each facet's NPC.
+    private static readonly string[] FacetNames = ["Forging", "Crafting", "Nourishing", "Gathering", "Fishing"];
 
     private readonly IFramework framework;
     private readonly IPlayerState player;
     private readonly IAddonLifecycle lifecycle;
     private readonly IPluginLog log;
-    private readonly Sources sources;
+    private readonly IngredientRows ingredientRows;
     private readonly Configuration config;
     private readonly Action save;
     private readonly Dictionary<uint, (uint ItemId, int PerDelivery)[]> requestsByFacet;
+    private readonly Dictionary<uint, uint> facetByItem = [];
 
     private ulong syncedCharacter;
     private (uint Facet, int Rank, int Done)? lastRead;
     private (uint Facet, int Filled)? lastFilled;
-    private DateTime nextCraftedCheck;
-    private List<uint> crafted = [];
-    private int[] craftedCounts = [];
 
     public Deliveries(IFramework framework, IPlayerState player, IAddonLifecycle lifecycle, IDataManager data, IPluginLog log,
-                      Sources sources, Configuration config, Action save)
+                      IngredientRows ingredientRows, Configuration config, Action save)
     {
         this.framework = framework;
         this.player = player;
         this.lifecycle = lifecycle;
         this.log = log;
-        this.sources = sources;
+        this.ingredientRows = ingredientRows;
         this.config = config;
         this.save = save;
         requestsByFacet = data.GetExcelSheet<HugeCraftworksNpc>()
@@ -55,8 +51,27 @@ internal sealed unsafe class Deliveries : IDisposable
                                             npc => npc.HugeCraftworksTurnInParam
                                                       .Select(t => (t.RequestedItem.RowId, (int)t.RequestedQuantity))
                                                       .ToArray());
+        foreach (var (facet, requests) in requestsByFacet)
+        {
+            foreach (var (itemId, _) in requests.Where(r => r.ItemId != 0))
+                facetByItem[itemId] = facet;
+        }
         framework.Update += OnUpdate;
         lifecycle.RegisterListener(AddonEvent.PostSetup, ResultAddon, OnDelivered);
+    }
+
+    public static string FacetName(uint facet) => facet < FacetNames.Length ? FacetNames[facet] : $"Facet {facet}";
+
+    // The delivery a row is listed for: a requested item itself, or what it's an ingredient of, the first by facet.
+    public (uint Facet, uint ItemId)? DeliveryOf(KeptItem kept)
+    {
+        (uint Facet, uint ItemId)? first = null;
+        foreach (var itemId in kept.Delivery ? [kept.ItemId] : kept.Roots ?? [])
+        {
+            if (facetByItem.TryGetValue(itemId, out var facet) && (first == null || facet < first.Value.Facet))
+                first = (facet, itemId);
+        }
+        return first;
     }
 
     public void Dispose()
@@ -65,6 +80,7 @@ internal sealed unsafe class Deliveries : IDisposable
         lifecycle.UnregisterListener(AddonEvent.PostSetup, ResultAddon, OnDelivered);
     }
 
+    // Requested items are listed as their ingredients until those are all in your bags; see IngredientRows.
     public void Sync()
     {
         if (!player.IsLoaded)
@@ -84,12 +100,16 @@ internal sealed unsafe class Deliveries : IDisposable
             }
             else
             {
-                config.Items.Add(new KeptItem { ItemId = itemId, Needed = needed, Delivery = true, GroupId = Group().Id });
+                config.Items.Add(new KeptItem
+                {
+                    ItemId = itemId, Needed = needed, Delivery = true, AsIngredients = true, GroupId = Group().Id,
+                });
             }
             changed = true;
         }
         if (changed)
             save();
+        ingredientRows.Sync();
     }
 
     // Read every frame while the window is open, so the slots filled just before delivering are known.
@@ -102,16 +122,6 @@ internal sealed unsafe class Deliveries : IDisposable
             lastRead = null;
             lastFilled = null;
             Sync();
-        }
-        if (DateTime.UtcNow >= nextCraftedCheck)
-        {
-            nextCraftedCheck = DateTime.UtcNow + CheckCraftedEvery;
-            var counts = crafted.Select(Stock.Have).ToArray();
-            if (!counts.SequenceEqual(craftedCounts))
-            {
-                craftedCounts = counts;
-                Sync();
-            }
         }
 
         var window = OpenWindow();
@@ -167,39 +177,13 @@ internal sealed unsafe class Deliveries : IDisposable
         return steps;
     }
 
-    // Crafted requests, and items you've replaced with their ingredients, are listed as what they're made from, for
-    // what's still owed less any already in your bags.
     private Dictionary<uint, int> Wanted()
     {
         var wanted = new Dictionary<uint, int>();
-        crafted = [];
         if (!config.CrystariumDeliveries)
             return wanted;
-
-        var pending = new Dictionary<uint, int>();
         foreach (var (itemId, amount) in Current())
-            pending[itemId] = pending.GetValueOrDefault(itemId) + amount;
-
-        for (var depth = 0; pending.Count > 0; depth++)
-        {
-            var next = new Dictionary<uint, int>();
-            foreach (var (itemId, amount) in pending)
-            {
-                var expand = depth == 0 || config.ExpandedDeliveryItems.Contains(itemId);
-                if (!expand || depth >= MaxDepth || sources.CraftOf(itemId) is not { } craft)
-                {
-                    wanted[itemId] = wanted.GetValueOrDefault(itemId) + amount;
-                    continue;
-                }
-                crafted.Add(itemId);
-                var crafts = craft.CraftsFor(amount - Stock.Have(itemId));
-                if (crafts == 0)
-                    continue;
-                foreach (var (ingredient, perCraft) in craft.Ingredients)
-                    next[ingredient] = next.GetValueOrDefault(ingredient) + crafts * perCraft;
-            }
-            pending = next;
-        }
+            wanted[itemId] = wanted.GetValueOrDefault(itemId) + amount;
         return wanted;
     }
 
