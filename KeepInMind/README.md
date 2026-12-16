@@ -15,8 +15,16 @@ A checklist of ingredients to gather or buy by hand while you craft.
 - Right-click an item for **Vendor location**, via
   [Item Vendor Location](https://github.com/electr0sheep/ItemVendorLocation), and to give it its
   own **Colour** or move it to a **Group** of your own.
+- A crafted item's menu has **Replace with ingredients**: it swaps the item for what its recipe takes
+  to make the amount your bags are still short of. Crystals are left out when the jobs' recipes use
+  different ones.
 - **Clear completed** removes ticked items; **Clear all** empties the list.
-- With a controller: **A** opens an item's log, **Y** its menu, **B** goes back to the game and leaves the list open.
+- Turn on **Crystarium Deliveries** in the settings to list, in their own group, what each Crystalline
+  Mean facet still asks for in its current step: gathered and fished requests as they are, crafted ones
+  as their ingredients, less what you've already crafted. Replacing one of these with its ingredients is
+  remembered for later steps. Open a facet's delivery window once to teach it your step; it's remembered
+  per character, counts down as you deliver, and moves to the next step.
+- With a controller: **A** opens an item's log, **X** its menu (or a group header's), **B** goes back to the game and leaves the list open.
 - `/keepinmind` shows the list or brings it back from the game; run it while you're using the list to hide it. The cog opens the settings.
 
 Nothing is crafted, gathered or bought for you, and recipes aren't expanded into
@@ -63,6 +71,9 @@ sub-ingredients.
   hooking the function that lays it out, found by the same signature as Simple Tweaks uses.
 - Retainer names come from `RetainerManager` and are remembered, so they show before the game
   has loaded them.
+- A facet's esteem rank and deliveries made only reach the client when its delivery window opens; they're
+  read from that window's agent (`HugeCraftworksSupply`, not mapped in ClientStructs), and the requested
+  items from `HugeCraftworksNpc`. Deliveries are counted from the slots filled when the result window shows.
 - Gathering classes come from the `GatheringPointBase` sheet, zones from `GatheringPoint`,
   `FishingSpot` and `SpearfishingItem`.
 - The game only anchors tooltips to its own windows, so the plugin shows the `ItemDetail`

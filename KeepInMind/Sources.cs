@@ -43,9 +43,14 @@ internal sealed class Sources
     public readonly FrozenSet<uint> Spearfish;
     public readonly FrozenSet<uint> Craftables;
 
+    private const uint CrystalUiCategory = 59;
+
     private readonly FrozenSet<uint> botany;
     private readonly FrozenSet<uint> mining;
     private readonly FrozenDictionary<(Source, uint), Zone> zones;
+    private readonly ILookup<uint, Recipe> recipes;
+    private readonly ExcelSheet<Item> items;
+    private readonly Dictionary<uint, Craft?> crafts = [];
 
     public Sources(IDataManager data)
     {
@@ -65,9 +70,37 @@ internal sealed class Sources
 
         Fish = data.GetExcelSheet<FishParameter>().Select(f => f.Item.RowId).Where(IsItem).ToFrozenSet();
         Spearfish = data.GetExcelSheet<SpearfishingItem>().Select(f => f.Item.RowId).Where(IsItem).ToFrozenSet();
-        Craftables = data.GetExcelSheet<Recipe>().Select(r => r.ItemResult.RowId).Where(id => id != 0).ToFrozenSet();
+        recipes = data.GetExcelSheet<Recipe>().Where(r => r.ItemResult.RowId != 0).ToLookup(r => r.ItemResult.RowId);
+        Craftables = recipes.Select(r => r.Key).ToFrozenSet();
+        items = data.GetExcelSheet<Item>();
         zones = Zones(data, gatheringItems);
     }
+
+    // Each job's recipe for an item takes the same ingredients except at times the crystals, which are then left out.
+    public Craft? CraftOf(uint itemId)
+    {
+        if (crafts.TryGetValue(itemId, out var craft))
+            return craft;
+
+        var options = recipes[itemId].ToList();
+        if (options.Count > 0)
+        {
+            var ingredients = Ingredients(options[0]);
+            var crystals = ingredients.Where(i => IsCrystal(i.ItemId)).ToList();
+            var sameCrystals = options.All(r => Ingredients(r).Where(i => IsCrystal(i.ItemId)).SequenceEqual(crystals));
+            craft = new Craft(Math.Max(1, (int)options[0].AmountResult),
+                              [.. ingredients.Where(i => sameCrystals || !IsCrystal(i.ItemId))]);
+        }
+        crafts[itemId] = craft;
+        return craft;
+    }
+
+    private static List<(uint ItemId, int Amount)> Ingredients(Recipe recipe) =>
+        [.. recipe.Ingredient.Zip(recipe.AmountIngredient)
+                  .Where(i => IsItem(i.First.RowId) && i.Second > 0)
+                  .Select(i => (i.First.RowId, (int)i.Second))];
+
+    private bool IsCrystal(uint itemId) => items.GetRowOrDefault(itemId)?.ItemUICategory.RowId == CrystalUiCategory;
 
     // An item found in several zones goes under the one with its lowest-level node.
     private static FrozenDictionary<(Source, uint), Zone> Zones(IDataManager data, ExcelSheet<GatheringItem> gatheringItems)
@@ -135,6 +168,11 @@ internal sealed class Sources
     };
 
     private static bool IsItem(uint id) => id is > 0 and < 1000000;
+}
+
+internal sealed record Craft(int Yield, (uint ItemId, int Amount)[] Ingredients)
+{
+    public int CraftsFor(int amount) => amount <= 0 ? 0 : (amount + Yield - 1) / Yield;
 }
 
 internal sealed record Zone(uint Id, string Name, uint Expansion, uint Region)

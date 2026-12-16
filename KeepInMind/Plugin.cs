@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Controller;
 using Dalamud.Game.Command;
@@ -47,6 +48,9 @@ public sealed class Plugin : IDalamudPlugin
     private static IGameInteropProvider GameInterop { get; set; } = null!;
 
     [PluginService]
+    private static IPlayerState PlayerState { get; set; } = null!;
+
+    [PluginService]
     private static IPluginLog Log { get; set; } = null!;
 
     private readonly Configuration config;
@@ -54,7 +58,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ChecklistWindow window;
     private readonly SettingsWindow settings;
     private readonly LogMenu menu;
+    private readonly Sources sources;
     private readonly Stock stock;
+    private readonly Deliveries deliveries;
     private readonly NativeTooltip tooltip;
     private readonly SlotHighlight highlight;
     private readonly ItemTooltip itemTooltip;
@@ -67,14 +73,15 @@ public sealed class Plugin : IDalamudPlugin
         config.Items = [.. config.Items.DistinctBy(i => i.ItemId)];
 
         tooltip = new NativeTooltip(AddonLifecycle);
-        var sources = new Sources(DataManager);
+        sources = new Sources(DataManager);
         var actions = new ItemActions(PluginInterface, sources, Log);
         stock = new Stock(Framework, ClientState, PluginInterface, Log, config, Save);
+        deliveries = new Deliveries(Framework, PlayerState, AddonLifecycle, DataManager, Log, sources, config, Save);
         highlight = new SlotHighlight(GameGui, DataManager, config, stock);
         itemTooltip = new ItemTooltip(GameInterop, DataManager, GameGui, Log, config, stock);
-        settings = new SettingsWindow(config, Save);
+        settings = new SettingsWindow(config, Save, deliveries.Sync);
         window = new ChecklistWindow(config, Save, actions, sources, stock, DataManager, TextureProvider, tooltip, GamepadState,
-                                     () => settings.IsOpen = true);
+                                     () => settings.IsOpen = true, ReplaceWithIngredients);
         windows.AddWindow(window);
         windows.AddWindow(settings);
         padNav = new PadNav(GameInterop, GamepadState, Log, windows);
@@ -111,6 +118,37 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Add(uint itemId, int amount)
     {
+        Keep(itemId, amount, null);
+        Save();
+
+        window.OpenWithoutFocus();
+        window.Highlight(itemId);
+    }
+
+    // Delivery rows are rebuilt from their steps, so the delivery list remembers to show the item as its ingredients.
+    private void ReplaceWithIngredients(KeptItem replaced)
+    {
+        if (sources.CraftOf(replaced.ItemId) is not { } craft)
+            return;
+        if (replaced.Delivery)
+        {
+            config.ExpandedDeliveryItems.Add(replaced.ItemId);
+            Save();
+            deliveries.Sync();
+            return;
+        }
+
+        var crafts = craft.CraftsFor(replaced.Needed - Stock.Have(replaced.ItemId));
+        config.Items.Remove(replaced);
+        foreach (var (itemId, perCraft) in craft.Ingredients)
+            Keep(itemId, crafts * perCraft, replaced.GroupId);
+        Save();
+    }
+
+    private void Keep(uint itemId, int amount, Guid? groupId)
+    {
+        if (amount <= 0)
+            return;
         if (config.Items.Find(i => i.ItemId == itemId) is { } kept)
         {
             kept.Needed += amount;
@@ -118,12 +156,8 @@ public sealed class Plugin : IDalamudPlugin
         }
         else
         {
-            config.Items.Add(new KeptItem { ItemId = itemId, Needed = amount });
+            config.Items.Add(new KeptItem { ItemId = itemId, Needed = amount, GroupId = groupId });
         }
-        Save();
-
-        window.OpenWithoutFocus();
-        window.Highlight(itemId);
     }
 
     private void Draw()
@@ -142,6 +176,7 @@ public sealed class Plugin : IDalamudPlugin
         menu.Dispose();
         itemTooltip.Dispose();
         stock.Dispose();
+        deliveries.Dispose();
         PluginInterface.UiBuilder.Draw -= Draw;
         PluginInterface.UiBuilder.OpenMainUi -= Cycle;
         PluginInterface.UiBuilder.OpenConfigUi -= settings.Toggle;

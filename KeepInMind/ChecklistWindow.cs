@@ -33,10 +33,13 @@ internal sealed class ChecklistWindow : Window
     private readonly NativeTooltip tooltip;
     private readonly IGamepadState gamepad;
     private readonly Action openSettings;
+    private readonly Action<KeptItem> replaceWithIngredients;
 
     private bool leaveGamepadMode;
     private Vector2 windowMin;
     private Vector2 windowMax;
+    private Vector2 menuSize = new Vector2(200, 160) * ImGuiHelpers.GlobalScale;
+    private Vector2 ingredientsSize;
 
     private uint highlighted;
     private DateTime highlightUntil;
@@ -45,6 +48,7 @@ internal sealed class ChecklistWindow : Window
     private string newGroupName = "";
 
     private (KeptItem, KeptItem)? swap;
+    private KeptItem? replace;
     private bool reordering;
     private List<Source> sourcePriority = [.. Sources.Order];
 
@@ -53,7 +57,7 @@ internal sealed class ChecklistWindow : Window
 
     public ChecklistWindow(Configuration config, Action save, ItemActions actions, Sources sources, Stock stock,
                            IDataManager data, ITextureProvider textures, NativeTooltip tooltip, IGamepadState gamepad,
-                           Action openSettings)
+                           Action openSettings, Action<KeptItem> replaceWithIngredients)
         : base("Keep in Mind###KeepInMind")
     {
         this.gamepad = gamepad;
@@ -66,6 +70,7 @@ internal sealed class ChecklistWindow : Window
         this.textures = textures;
         this.tooltip = tooltip;
         this.openSettings = openSettings;
+        this.replaceWithIngredients = replaceWithIngredients;
         // B hands the controller back to the game instead of closing the list.
         RespectCloseHotkey = false;
         Size = new Vector2(300, 320);
@@ -138,6 +143,7 @@ internal sealed class ChecklistWindow : Window
                 if (scrollToHighlight && section.Items.Any(i => i.ItemId == highlighted))
                     ImGui.SetNextItemOpen(true);
                 var done = section.Items.Count(i => i.Done);
+                var top = ImGui.GetCursorScreenPos().Y;
                 bool open;
                 using (ImRaii.PushColor(ImGuiCol.Text, section.Color ?? default, section.Color.HasValue))
                 {
@@ -145,7 +151,7 @@ internal sealed class ChecklistWindow : Window
                                                   section.DefaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
                 }
                 if (section.Movable)
-                    DrawGroupHeaderMenu(section.Id);
+                    open = DrawGroupHeaderMenu(section.Id, open, top);
                 if (!open)
                     continue;
             }
@@ -165,6 +171,11 @@ internal sealed class ChecklistWindow : Window
             swap = null;
             save();
         }
+        if (replace != null)
+        {
+            replaceWithIngredients(replace);
+            replace = null;
+        }
     }
 
     private void DrawRows(List<KeptItem> items, ref KeptItem? remove)
@@ -176,17 +187,22 @@ internal sealed class ChecklistWindow : Window
         }
     }
 
-    // Headers toggle on click, so they can't be dragged like rows; right-click or Y moves them instead.
-    private void DrawGroupHeaderMenu(string groupId)
+    // Headers toggle on click, so they can't be dragged like rows; their menu moves them instead.
+    private bool DrawGroupHeaderMenu(string groupId, bool open, float top)
     {
-        const string popup = "##groupMenu";
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right) ||
-            (ImGui.IsItemFocused() && ImGui.IsKeyPressed(ImGuiKey.GamepadFaceUp, false)))
+        var popup = $"##groupMenu{groupId}";
+        if (MenuRequested())
         {
-            ImGui.OpenPopup($"{popup}{groupId}");
+            // X also reaches ImGui as Enter, which would fold the header as well.
+            if (ImGui.IsItemToggledOpen())
+            {
+                open = !open;
+                ImGui.GetStateStorage().SetBool(ImGuiP.GetItemID(), open);
+            }
+            ImGui.OpenPopup(popup);
         }
-        if (!ImGui.BeginPopup($"{popup}{groupId}"))
-            return;
+        if (!BeginMenuBeside(popup, top))
+            return open;
 
         var order = GroupOrder.Of(config);
         var index = order.IndexOf(groupId);
@@ -202,6 +218,37 @@ internal sealed class ChecklistWindow : Window
             save();
         }
         ImGui.EndPopup();
+        return open;
+    }
+
+    // X opens item menus in the game, so it does here too.
+    private static bool MenuRequested() =>
+        ImGui.IsItemClicked(ImGuiMouseButton.Right) ||
+        (ImGui.IsItemFocused() && ImGui.IsKeyPressed(ImGuiKey.GamepadFaceLeft, false));
+
+    // Beside the window at the row, as a controller leaves the cursor anywhere and the menu would cover the list.
+    private bool BeginMenuBeside(string popup, float top)
+    {
+        if (!ImGui.IsPopupOpen(popup))
+            return false;
+
+        SetNextWindowBeside(windowMin, windowMax, top, menuSize);
+        if (!ImGui.BeginPopup(popup))
+            return false;
+        menuSize = ImGui.GetWindowSize();
+        return true;
+    }
+
+    // On the right of the area when there's room, else on its left.
+    private static void SetNextWindowBeside(Vector2 avoidMin, Vector2 avoidMax, float top, Vector2 size)
+    {
+        var viewport = ImGui.GetMainViewport();
+        var screenMax = viewport.Pos + viewport.Size;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var right = avoidMax.X + gap + size.X <= screenMax.X;
+        var y = Math.Clamp(top, viewport.Pos.Y, Math.Max(viewport.Pos.Y, screenMax.Y - size.Y));
+        ImGui.SetNextWindowPos(new Vector2(right ? avoidMax.X + gap : avoidMin.X - gap, y), ImGuiCond.Always,
+                               new Vector2(right ? 0 : 1, 0));
     }
 
     private List<Section> Sections()
@@ -301,6 +348,7 @@ internal sealed class ChecklistWindow : Window
         using var id = ImRaii.PushId((int)kept.ItemId);
         var name = ItemName(kept.ItemId);
         var iconSize = new Vector2(ImGui.GetFrameHeight());
+        var top = ImGui.GetCursorScreenPos().Y;
         var removed = false;
 
         if (kept.ItemId == highlighted && DateTime.UtcNow < highlightUntil)
@@ -337,8 +385,9 @@ internal sealed class ChecklistWindow : Window
         var color = kept.Done ? ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled] : NameColor(kept);
         using (ImRaii.PushColor(ImGuiCol.Text, color ?? default, color.HasValue))
         {
+            // X also reaches ImGui as Enter, which presses the row; it's for the menu.
             if (ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(nameWidth, 0)) && !reordering &&
-                actions.OpenLog(kept.ItemId))
+                !ImGui.IsKeyDown(ImGuiKey.GamepadFaceLeft) && actions.OpenLog(kept.ItemId))
             {
                 leaveGamepadMode = gamepad.EnableGamepadNav || PadNav.Navigating;
             }
@@ -356,9 +405,7 @@ internal sealed class ChecklistWindow : Window
         }
         if (ImGui.IsItemHovered())
             tooltip.Hover(kept.ItemId, windowMin, windowMax);
-        // Y is free on a row; X is ImGui's own menu button.
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right) ||
-            (ImGui.IsItemFocused() && ImGui.IsKeyPressed(ImGuiKey.GamepadFaceUp, false)))
+        if (MenuRequested())
         {
             newGroupName = "";
             ImGui.OpenPopup(ItemMenu);
@@ -387,7 +434,7 @@ internal sealed class ChecklistWindow : Window
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("Remove from the list");
 
-        if (ImGui.BeginPopup(ItemMenu))
+        if (BeginMenuBeside(ItemMenu, top))
         {
             if (DrawItemMenu(kept, name, above, below))
                 removed = true;
@@ -475,6 +522,8 @@ internal sealed class ChecklistWindow : Window
         {
             ImGui.TextDisabled("Not sold by vendors.");
         }
+        if (sources.CraftOf(kept.ItemId) is { } craft)
+            DrawReplaceWithIngredients(kept, craft);
 
         ImGui.Separator();
         DrawColorMenu(kept);
@@ -495,6 +544,39 @@ internal sealed class ChecklistWindow : Window
             save();
         }
         return ImGui.Selectable("Remove from the list");
+    }
+
+    private void DrawReplaceWithIngredients(KeptItem kept, Craft craft)
+    {
+        var crafts = craft.CraftsFor(kept.Needed - Stock.Have(kept.ItemId));
+        if (ImGui.Selectable("Replace with ingredients", false,
+                             crafts > 0 || kept.Delivery ? ImGuiSelectableFlags.None : ImGuiSelectableFlags.Disabled))
+        {
+            replace = kept;
+        }
+        if (!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            return;
+
+        var menuMin = ImGui.GetWindowPos();
+        SetNextWindowBeside(menuMin, menuMin + ImGui.GetWindowSize(), ImGui.GetItemRectMin().Y, ingredientsSize);
+        using var hover = ImRaii.Tooltip();
+        ingredientsSize = ImGui.GetWindowSize();
+        if (crafts == 0)
+        {
+            ImGui.TextUnformatted("Your bags already hold enough.");
+        }
+        else
+        {
+            foreach (var (itemId, perCraft) in craft.Ingredients)
+            {
+                ImGui.Image(textures.GetFromGameIcon(new GameIconLookup(ItemIcon(itemId))).GetWrapOrEmpty().Handle,
+                            new Vector2(ImGui.GetTextLineHeight()));
+                ImGui.SameLine();
+                ImGui.TextUnformatted($"{crafts * perCraft} {ItemName(itemId)} (have {Stock.Have(itemId)})");
+            }
+        }
+        if (kept.Delivery)
+            ImGui.TextDisabled("Crystarium Deliveries will keep showing it this way.");
     }
 
     private void DrawColorMenu(KeptItem kept)

@@ -37,12 +37,14 @@ internal sealed class SettingsWindow : Window
 
     private readonly Configuration config;
     private readonly Action save;
+    private readonly Action syncDeliveries;
 
-    public SettingsWindow(Configuration config, Action save)
+    public SettingsWindow(Configuration config, Action save, Action syncDeliveries)
         : base("Keep in Mind settings###KeepInMindSettings")
     {
         this.config = config;
         this.save = save;
+        this.syncDeliveries = syncDeliveries;
         Size = new Vector2(340, 420);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -72,6 +74,16 @@ internal sealed class SettingsWindow : Window
             config.Completed = completed;
             save();
         }
+        var deliveries = config.CrystariumDeliveries;
+        if (ImGui.Checkbox("Crystarium Deliveries", ref deliveries))
+        {
+            config.CrystariumDeliveries = deliveries;
+            save();
+            syncDeliveries();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Lists what each Crystalline Mean facet asks for, in its own group.\n" +
+                             "Opening a facet's delivery window teaches it your step; it's remembered per character.");
 
         ImGui.Spacing();
         ImGui.TextDisabled("Colours");

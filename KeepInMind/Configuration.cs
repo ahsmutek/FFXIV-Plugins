@@ -29,6 +29,23 @@ public sealed class Configuration : IPluginConfiguration
 
     // The game only knows retainer names once it has loaded them, so they're remembered.
     public List<KnownRetainer> Retainers { get; set; } = [];
+
+    public bool CrystariumDeliveries { get; set; }
+
+    public Guid? DeliveryGroupId { get; set; }
+
+    public Dictionary<ulong, List<DeliveryStep>> Deliveries { get; set; } = [];
+
+    public HashSet<uint> ExpandedDeliveryItems { get; set; } = [];
+}
+
+public sealed class DeliveryStep
+{
+    public uint Facet { get; set; }
+
+    public int Rank { get; set; }
+
+    public int Done { get; set; }
 }
 
 public sealed class KnownRetainer
@@ -49,6 +66,8 @@ public sealed class KeptItem
     public Vector4? Color { get; set; }
 
     public Guid? GroupId { get; set; }
+
+    public bool Delivery { get; set; }
 }
 
 public sealed class CustomGroup
